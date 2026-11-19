@@ -76,15 +76,21 @@
       expect_true(all(is.na(unlist(hs[i, c("sd", "lwr", "upr", "sd_source")]))))
       next
     }
-    # A CCD-integrated fit names no SD estimator.
+    # A precision whose mean does not exist (the PC prior leaves it a
+    # tau^(-3/2) tail) is carried from its log moments; every other axis names
+    # the engine's own SD estimator (none for a CCD-integrated fit).
+    log_route <- grepl("\\.tau$", ax) && !is.finite(jf$theta_mean[[ax]])
     expect_identical(hs$sd_source[[i]],
-                     unname(jf$theta_sd_source[[ax]]) %||% NA_character_)
+                     if (log_route) "log_delta"
+                     else unname(jf$theta_sd_source[[ax]]) %||% NA_character_)
     if (grepl("\\.tau$", ax)) {
       # A field SD read off a precision axis, through 1 / sqrt(tau).
       expect_equal(hs$lwr[[i]], 1 / sqrt(jf$theta_ci_hi[[ax]]), tolerance = 1e-12)
       expect_equal(hs$upr[[i]], 1 / sqrt(jf$theta_ci_lo[[ax]]), tolerance = 1e-12)
       expect_equal(hs$sd[[i]],
-                   jf$theta_sd[[ax]] / (2 * jf$theta_mean[[ax]]^1.5),
+                   if (log_route)
+                     exp(-jf$theta_log_mean[[ax]] / 2) * jf$theta_log_sd[[ax]] / 2
+                   else jf$theta_sd[[ax]] / (2 * jf$theta_mean[[ax]]^1.5),
                    tolerance = 1e-12)
     } else if (identical(hs$parameter[[i]], "phi_pos")) {
       # The lognormal cover arm's engine phi is the residual variance.

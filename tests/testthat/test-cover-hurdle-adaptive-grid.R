@@ -211,11 +211,14 @@ test_that("refinement leaves the copy axis's upper CI edge at its base geometry"
   # the outer grid it was placed in, and every other row keeps its declared
   # 1 -> 1.5 cell, whose mass it still holds over the whole base box (tulpa
   # >= 0.5.2). The reported upper edge is therefore the base
-  # geometry in both arms: measured mean 1.809 against 1.811, the adaptive arm
-  # never above the fixed one by more than 0.0016. Asserted as the two edges
-  # agreeing and the adaptive one not reaching past the fixed one.
+  # geometry in both arms: measured mean 1.8118 fixed against 1.8111 adaptive,
+  # the adaptive arm at most 0.0027 above the fixed one on 19 of the 20 seeds.
+  # On seed 3420 the fixed edge is 1.709, inside the top cell rather than at its
+  # end, and the levels the adaptive pass adds below 1.5 resolve that interior
+  # quantile: +0.0148 there. Asserted as the two edges agreeing and the
+  # adaptive one not reaching past the fixed one by more than that resolution.
   expect_lt(abs(mean(hi_fixed) - mean(hi_adapt)), 0.02)
-  expect_true(all(hi_adapt <= hi_fixed + 0.01))
+  expect_true(all(hi_adapt <= hi_fixed + 0.02))
 
   # Coverage does NOT separate the two arms at this placement, and the file no
   # longer claims it does. Both arms cover 20/20 here. With the truth exactly ON

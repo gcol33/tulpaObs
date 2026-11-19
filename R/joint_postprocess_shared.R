@@ -281,6 +281,10 @@
 # by the same scale. A name reported through a monotone map of its axis carries
 # a `transform` entry (`.hyper_transform_*()`): its quantiles go through `fwd`
 # and its SD through the entry's delta-method `sd` at the engine's axis mean.
+# An axis whose posterior mean does not exist (a precision under the PC prior,
+# tail tau^(-3/2); the engine reports it as Inf with `theta_sd_source`
+# "nonexistent") carries its SD through `sd_log` from the axis's log moments
+# instead (`theta_log_mean`, `theta_log_sd`), with `sd_source` "log_delta".
 .tobs_joint_hyper_summary <- function(fit, hyper_names, mean, axis, scale,
                                       transform,
                                       sd_grid = rep(NA_real_, length(hyper_names))) {
@@ -306,9 +310,17 @@
     sd  <- engine_read(fit$theta_sd, ax, NA_real_)
     lwr <- engine_read(fit$theta_ci_lo, ax, NA_real_)
     upr <- engine_read(fit$theta_ci_hi, ax, NA_real_)
+    src <- as.character(engine_read(fit$theta_sd_source, ax, NA_character_))
     tr <- transform[[nm]]
     if (!is.null(tr)) {
-      sd   <- tr$sd(engine_read(fit$theta_mean, ax, NA_real_), sd)
+      m <- engine_read(fit$theta_mean, ax, NA_real_)
+      if (is.finite(m) || is.null(tr$sd_log)) {
+        sd <- tr$sd(m, sd)
+      } else {
+        sd <- tr$sd_log(engine_read(fit$theta_log_mean, ax, NA_real_),
+                        engine_read(fit$theta_log_sd, ax, NA_real_))
+        if (is.finite(sd)) src <- "log_delta"
+      }
       ends <- tr$fwd(c(lwr, upr))
       lwr  <- min(ends); upr <- max(ends)
     }
@@ -316,8 +328,7 @@
     out$sd[i]  <- sd / s
     out$lwr[i] <- lwr / s
     out$upr[i] <- upr / s
-    out$sd_source[i] <- as.character(
-      engine_read(fit$theta_sd_source, ax, NA_character_))
+    out$sd_source[i] <- src
   }
   rownames(out) <- NULL
   out
@@ -325,12 +336,16 @@
 
 # Monotone map from an engine axis to the quantity a hyperparameter reports:
 # `fwd` carries a value (and so a quantile), `sd(m, s)` carries the axis SD `s`
-# at the axis mean `m` by the delta method. A field precision axis is reported
-# as the SD 1 / sqrt(tau), whose derivative is -tau^(-3/2) / 2.
+# at the axis mean `m` by the delta method, and `sd_log(lm, ls)` carries it from
+# the mean `lm` and SD `ls` of the axis's logarithm. A field precision axis is
+# reported as the SD 1 / sqrt(tau) = exp(-log(tau) / 2), whose derivative is
+# -tau^(-3/2) / 2 in tau and -exp(-log(tau) / 2) / 2 in log(tau).
 .hyper_transform_precision_to_sd <- function() {
-  list(fwd = function(tau) 1 / sqrt(tau),
-       sd  = function(m, s) if (is.finite(m) && m > 0) s / (2 * m^1.5)
-                            else NA_real_)
+  list(fwd    = function(tau) 1 / sqrt(tau),
+       sd     = function(m, s) if (is.finite(m) && m > 0) s / (2 * m^1.5)
+                               else NA_real_,
+       sd_log = function(lm, ls) if (is.finite(lm) && is.finite(ls))
+                                   exp(-lm / 2) * ls / 2 else NA_real_)
 }
 
 # The hyperparameter block a joint fit reports. `hyper_sds` are the

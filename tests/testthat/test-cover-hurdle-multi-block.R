@@ -176,13 +176,17 @@ test_that("cover(): each multi-block hyperparameter follows its own truth", {
   #   quantity       A        B        ratio  margin asserted
   #   b1.sigma     0.8924   0.5036     1.77x   1.5x
   #   b1.alpha     1.0006   1.2484     1.25x   1.15x
-  #   b2.tau      45.9275   7.1083     6.46x   2.0x
+  #   b2.tau      45.9275   7.1083     6.46x   2.0x   (geometric means, below)
   #   b3.sigma     0.2622   0.7000     2.67x   2.0x
   #   phi_pos     37.9999   6.0059     6.33x   3.0x
   #
+  # The AR1 precision has no posterior mean under the PC prior (tail
+  # tau^(-3/2)), so it is compared by its geometric mean exp(E[log tau]):
+  # measured ratios 7.54, 6.47, 5.63, 2.45, 3.65 on seeds 7001 / 7011-7014.
+  #
   # Every ordering holds on all five of seeds 7001 / 7011-7014; the margins are
   # sized to seed 7001, and the smallest ratio over the five is 1.10x
-  # (b1.sigma), 1.09x (b1.alpha), 1.98x (b2.tau), 1.10x (b3.sigma) and 6.32x
+  # (b1.sigma), 1.09x (b1.alpha), 2.45x (b2.tau, geometric mean), 1.10x (b3.sigma) and 6.32x
   # (phi_pos). The copy coefficient reads 1.32x on seed 7001 with the engine's
   # default hyperprior set flat: the proper defaults of tulpa 0.4.1 shrink it.
   # Putting alpha back to A's value takes its ratio to 0.77x on seed 7001 and
@@ -202,7 +206,8 @@ test_that("cover(): each multi-block hyperparameter follows its own truth", {
   # Copy coefficient: truth 1.2 -> 2.2.
   expect_gt(b[[1L]]$mean[["alpha"]], 1.15 * a[[1L]]$mean[["alpha"]])
   # AR1 precision: truth SD 0.3 -> 0.8, so tau falls.
-  expect_gt(a[[2L]]$mean[["tau"]], 2.0 * b[[2L]]$mean[["tau"]])
+  expect_gt(exp(fit_a$joint$theta_log_mean[["b2.tau"]]),
+            2.0 * exp(fit_b$joint$theta_log_mean[["b2.tau"]]))
   # Observer RE SD: truth 0.25 -> 0.6.
   expect_gt(b[[3L]]$mean[["sigma"]], 2.0 * a[[3L]]$mean[["sigma"]])
   # Beta precision: truth 30 -> 8.

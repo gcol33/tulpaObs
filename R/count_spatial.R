@@ -252,11 +252,14 @@
 
   # GP hyperparameter posterior (marginal SD sqrt(sigma2) and the range phi_gp),
   # grid-integrated by tulpa; surfaced on fit$spatial for the user. The GP field
-  # itself is integrated out (no per-cell map).
+  # itself is integrated out (no per-cell map). A moment the posterior does not
+  # have (the range under a PC prior) reads Inf, with the engine's reason in
+  # `moment_existence`.
   gp_hyper <- list(theta_names = res$theta_names,
                    mean = res$theta_mean, sd = res$theta_sd,
                    median = res$theta_median,
-                   ci_lo = res$theta_ci_lo, ci_hi = res$theta_ci_hi)
+                   ci_lo = res$theta_ci_lo, ci_hi = res$theta_ci_hi,
+                   moment_existence = res$moment_existence)
   .count_spatial_pack_fit(res, model, spatial,
                           nested_laplace = list(prior = prior, occ_fit = res),
                           extra = list(spatial_field = NULL, gp_hyper = gp_hyper))

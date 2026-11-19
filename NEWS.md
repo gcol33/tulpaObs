@@ -2,6 +2,12 @@
 
 ## development version
 
+* A field SD reported from a precision axis whose posterior mean does not
+  exist (the PC prior leaves the precision a `tau^(-3/2)` tail, and tulpa
+  reports its mean and SD as `Inf`) takes its SD from the axis's log moments,
+  `exp(-E[log tau] / 2) * SD[log tau] / 2`, with `sd_source` `"log_delta"`.
+  The delta method at the axis mean returned NA there. A GP count fit's
+  `gp_hyper` carries the engine's `moment_existence` reasons.
 * Requires tulpa >= 0.7.8 (Imports and LinkingTo), which builds against
   tulpa's ABI 58. tulpa 0.7.6 as tagged does not export
   tulpa_gauss_hermite(), tulpa_latent_ascent(), tulpa_re_em(),
