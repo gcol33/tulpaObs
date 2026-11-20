@@ -45,6 +45,14 @@ jobs:
             any::ggplot2
           needs: coverage
 
+      # tulpa is developed alongside this package and keeps its version
+      # number between commits, so a dependency cache restored from an earlier
+      # run can hold an older build of the same version, which the lockfile
+      # accepts. Install the current build every run.
+      - name: Install the current tulpa
+        run: install.packages("tulpa")
+        shell: Rscript {0}
+
       - name: Test coverage
         run: |
           cov <- covr::package_coverage(

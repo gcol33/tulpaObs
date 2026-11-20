@@ -131,6 +131,14 @@ jobs:
             any::spAbundance
             any::spOccupancy
 
+      # tulpa is developed alongside this package and keeps its version
+      # number between commits, so a dependency cache restored from an earlier
+      # run can hold an older build of the same version, which the lockfile
+      # accepts. Install the current build every run.
+      - name: Install the current tulpa
+        run: install.packages("tulpa")
+        shell: Rscript {0}
+
       # Every shard checks the pin. A shard is a full fit of the engine, so a
       # skew that only one job would have caught is no guard at all -- and the
       # shards no longer share a runner to inherit it from.
