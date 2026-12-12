@@ -5,8 +5,11 @@
 * Joint nested-Laplace fits read tulpa's block-prefixed grid axes (`b1.sigma`,
   `b1.tau`, `b1.rho`) when the model has one spatial block. `occu_cover()` had
   stopped with `subscript out of bounds`. The simplified-Laplace correction of
-  a BYM2 cover fit had used the structured component alone, and the NUTS field
-  SD had been held at its starting value.
+  a BYM2 cover fit, and the posterior draws behind its predictions, WAIC and
+  predictive checks, had used the structured component alone. NUTS had held the
+  field SD at its starting value and, for a proper CAR field without a copy,
+  the correlation at 1. `occu_multiscale_cover()` had left `sigma` and `alpha`
+  out of its estimates.
 * `occu()` with `method = "nested_laplace"` averages over the outer-grid cells
   tulpa solved. A pruned cell had turned the E-step weights into `NA`.
 * A field SD reported from a precision axis whose posterior mean does not

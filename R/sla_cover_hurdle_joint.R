@@ -59,14 +59,10 @@
   if (!is.null(theta_start)) {
     n_s_theta    <- as.integer(layout$n_x - theta_start)
     theta_k      <- x_lat[theta_start + seq_len(n_s_theta)]
-    rho_k        <- .tobs_joint_amp(theta_grid, k, NULL, 1L, "rho", NA_real_)
-    if (is.na(rho_k)) {
-      stop("This joint BYM2 fit carries no mixing-weight axis (`rho`).",
-           call. = FALSE)
-    }
-    scale_factor <- as.numeric(attr(fit, "scale_factor") %||% 1.0)
-    sqrt(max(rho_k, 0) + 1e-10) * scale_factor * phi_k +
-      sqrt(max(1 - rho_k, 0) + 1e-10) * theta_k
+    as.numeric(.tobs_bym2_unit_z(
+      matrix(phi_k, 1L), matrix(theta_k, 1L),
+      .tobs_joint_rho(theta_grid, k, NULL, 1L),
+      as.numeric(attr(fit, "scale_factor") %||% 1.0)))
   } else {
     phi_k
   }

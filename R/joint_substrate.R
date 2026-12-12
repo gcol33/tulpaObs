@@ -701,6 +701,32 @@
   .tobs_joint_amp(theta_grid, cells, hyper, block, "sigma")
 }
 
+# A field block's mixing weight (BYM2) or autocorrelation (proper CAR), per
+# draw. The engine names a proper CAR's axis `b<k>.rho_car` when the block is
+# copied onto another arm and `b<k>.rho` when it is not. NA for a block that
+# carries neither.
+.tobs_joint_rho_axis <- function(axis_names, block) {
+  nm <- sprintf("b%d.%s", block, c("rho", "rho_car"))
+  c(nm[nm %in% axis_names], NA_character_)[[1L]]
+}
+
+.tobs_joint_rho <- function(theta_grid, cells, hyper, block) {
+  col <- .tobs_joint_rho_axis(colnames(theta_grid), block)
+  if (is.na(col)) return(rep(NA_real_, length(cells)))
+  .tobs_hyper_col(hyper, theta_grid, cells, col)
+}
+
+# The unit field of a BYM2 block from its structured and unstructured parts, one
+# draw per row: sqrt(rho) * scale * phi + sqrt(1 - rho) * theta.
+.tobs_bym2_unit_z <- function(phi, theta, rho, scale_factor) {
+  if (anyNA(rho)) {
+    stop("This joint BYM2 fit carries no mixing-weight axis (`rho`).",
+         call. = FALSE)
+  }
+  sweep(phi, 1L, sqrt(pmax(rho, 0) + 1e-10) * scale_factor, "*") +
+    sweep(theta, 1L, sqrt(pmax(1 - rho, 0) + 1e-10), "*")
+}
+
 # The cover-arm dispersion on cover()'s own surface, per draw.
 #
 # The outer grid carries the ENGINE convention for the arm's family -- for the
@@ -1138,15 +1164,12 @@
 
   # Unit-variance field z. BYM2 mixes the structured (phi) and unstructured
   # (theta) components by the draw's grid rho; ICAR / CAR use phi directly.
-  has_rho <- "rho" %in% cn
-  if (has_theta && has_rho) {
-    theta <- take(length(theta_idx))
-    rho   <- .tobs_hyper_col(NULL, tg, cells, "rho")
-    sf    <- as.numeric(attr(jf, "scale_factor") %||% 1.0)
-    z <- sweep(phi, 1L, sqrt(pmax(rho, 0) + 1e-10) * sf, "*") +
-         sweep(theta, 1L, sqrt(pmax(1 - rho, 0) + 1e-10), "*")
+  z <- if (has_theta) {
+    .tobs_bym2_unit_z(phi, take(length(theta_idx)),
+                      .tobs_joint_rho(tg, cells, NULL, 1L),
+                      as.numeric(attr(jf, "scale_factor") %||% 1.0))
   } else {
-    z <- phi
+    phi
   }
 
   amp   <- .tobs_joint_copy_amps(tg, cells, 1L)

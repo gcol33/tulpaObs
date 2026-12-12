@@ -32,3 +32,16 @@ test_that("a state average leaves out the cells the engine pruned", {
               weights = c(0.25, 0, 0.75))
   expect_equal(tulpaObs:::.nested_eta_marginal(occ, 2L), c(2.5, 5))
 })
+
+test_that("a proper CAR's correlation is read under either axis name", {
+  cells <- c(2L, 1L)
+  for (nm in c("b1.rho", "b1.rho_car")) {
+    tg <- cbind(c(0.5, 0.9), c(0.1, 1)); colnames(tg) <- c(nm, "b1.sigma")
+    expect_equal(tulpaObs:::.tobs_joint_rho(tg, cells, NULL, 1L), c(0.9, 0.5))
+    warm <- list(joint_fit = list(
+      theta_grid = tg, axis_support = stats::setNames(list(c(0.4, 0.95)), nm)))
+    b <- tulpaObs:::.occu_cover_nuts_hyper_bounds(warm, "car_proper")
+    expect_equal(as.numeric(b$rho), c(0.4, 0.95))
+  }
+  expect_true(is.na(tulpaObs:::.tobs_joint_rho(tg, 1L, NULL, 2L)))
+})

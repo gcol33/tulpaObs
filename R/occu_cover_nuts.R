@@ -950,8 +950,8 @@
     list(field = fld - mean(fld),                 # sum-to-zero convention
          sigma = sum(w * .tobs_joint_field_sd(tg, cells, NULL, b)),
          alpha = pick("alpha", b),
-         rho   = if (identical(type, "car_proper")) pick("rho_car", b)
-                 else if (identical(type, "bym2")) pick("rho", b) else 1.0,
+         rho   = if (type %in% c("car_proper", "bym2"))
+                   sum(w * .tobs_joint_rho(tg, cells, NULL, b)) else 1.0,
          alpha_upper = alpha_upper(b),
          weight = if (b == 1L) NULL else trends[[b - 1L]]$weight,
          label  = if (b == 1L) "intercept" else trends[[b - 1L]]$label)
@@ -1074,7 +1074,8 @@
   }
   list(sigma = field_sd(),
        alpha = ax("alpha", positive_only = TRUE),
-       rho   = switch(type, bym2 = ax("rho"), car_proper = ax("rho_car"), NULL))
+       rho   = if (type %in% c("bym2", "car_proper"))
+                 ax("rho") %||% ax("rho_car"))
 }
 
 # The span the sampled mixing parameter is given: what the outer grid declared

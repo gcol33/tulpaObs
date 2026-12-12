@@ -394,37 +394,40 @@
   tg_ok    <- tg_full[ok_cells, , drop = FALSE]
   tg_names <- colnames(tg_full)
   hyper_means <- numeric(0); hyper_sds <- numeric(0); hyper_names <- character(0)
-  # `col` is the theta_grid column; `public` the reported name. Single-block axes
-  # are "sigma"/"alpha"; the multi-block trend path names them per block
-  # ("b1.sigma", "b2.alpha", ...), surfaced as sigma/alpha (block 1) and
-  # sigma_trend/alpha_trend (blocks 2..), mirroring occu_cover.
+  # `col` is the theta_grid column; `public` the reported name. The grid names an
+  # axis by its block ("b1.sigma", "b2.alpha", ...), surfaced as sigma/alpha
+  # (block 1) and sigma_trend/alpha_trend (blocks 2..), mirroring occu_cover.
   # `sd_family` converts a dispersion axis from the engine's phi to the SD
   # surface before the moments, as on occu_cover: for the gaussian arm both
   # `lognormal` and `gaussian` compile to, the grid column is the residual
   # VARIANCE, and `.occu_mscale_cover_sigma_pos()` reads what lands here as the
   # SD to build the lognormal conditional mean.
   phi_family <- .cover_pos_engine_family(model$positive)
+  put <- function(public, vals) {
+    m <- sum(w * vals); v <- sum(w * vals^2) - m^2
+    hyper_means[[public]] <<- m; hyper_sds[[public]] <<- sqrt(max(v, 0))
+    hyper_names <<- c(hyper_names, public)
+  }
   pick <- function(public, col = public, sd_family = NULL) {
     j <- match(col, tg_names)
     if (is.na(j)) return(invisible(NULL))
     vals <- as.numeric(tg_ok[, j])
     if (!is.null(sd_family)) vals <- .cover_phi_to_sd(vals, sd_family)
-    m <- sum(w * vals); v <- sum(w * vals^2) - m^2
-    hyper_means[[public]] <<- m; hyper_sds[[public]] <<- sqrt(max(v, 0))
-    hyper_names <<- c(hyper_names, public)
+    put(public, vals)
   }
-  if (has_trend) {
-    pick("sigma", "b1.sigma"); pick("alpha", "b1.alpha")
-    for (j in seq_len(n_trend)) {
-      suffix <- if (n_trend == 1L) "" else as.character(j)
-      pick(paste0("sigma_trend", suffix), sprintf("b%d.sigma", j + 1L))
-      pick(paste0("alpha_trend", suffix), sprintf("b%d.alpha", j + 1L))
+  pick_field_sd <- function(public, block) {
+    if (!any(sprintf("b%d.%s", block, c("sigma", "tau")) %in% tg_names)) {
+      return(invisible(NULL))
     }
-    pick("phi_pos", sd_family = phi_family)
-  } else {
-    for (nm in c("sigma", "alpha")) pick(nm)
-    pick("phi_pos", sd_family = phi_family)
+    put(public, .tobs_joint_field_sd(tg_ok, seq_len(nrow(tg_ok)), NULL, block))
   }
+  pick_field_sd("sigma", 1L); pick("alpha", "b1.alpha")
+  for (j in seq_len(if (has_trend) n_trend else 0L)) {
+    suffix <- if (n_trend == 1L) "" else as.character(j)
+    pick_field_sd(paste0("sigma_trend", suffix), j + 1L)
+    pick(paste0("alpha_trend", suffix), sprintf("b%d.alpha", j + 1L))
+  }
+  pick("phi_pos", sd_family = phi_family)
   if (length(hyper_names) > 0L) {
     means <- c(means, unlist(hyper_means)[hyper_names])
     sds   <- c(sds,   unlist(hyper_sds)[hyper_names])

@@ -48,7 +48,7 @@ test_that("occu_cover rank-1 s2z log-det matches densify above the 256-node fiel
   arms_out <- tulpaObs:::.occu_cover_build_joint_arms(
     model = model, sigma_pos_init = spp, positive = "lognormal",
     alpha_axis = tulpaObs:::.tobs_alpha_axis(c(0, 1.0)),
-    multi = FALSE, n_cells = N, site_cell = seq_len(N), cover_aggregate = "none")
+    multi = TRUE, n_cells = N, site_cell = seq_len(N), cover_aggregate = "none")
   responses <- arms_out$responses
   csr <- tulpaObs:::.occu_cover_adj_to_csr(adj)
   prior <- list(type = "icar", n_spatial_units = csr$n_spatial_units,
@@ -56,9 +56,11 @@ test_that("occu_cover rank-1 s2z log-det matches densify above the 256-node fiel
                 n_neighbors = csr$n_neighbors, sigma_grid = c(0.5, 1.0),
                 spatial_idx = lapply(responses, function(a) as.integer(a$spatial_idx)))
 
+  copy <- list(arm = "pos", block = 1L, alpha_grid = c(0, 1.0))
+
   fit_at <- function(densify_max) {
     Sys.setenv(TULPA_S2Z_DENSIFY_MAX = densify_max)
-    tulpa:::tulpa_nl_joint_single(responses, prior, copy = NULL, max_iter = 200L,
+    tulpa:::tulpa_nl_joint_single(responses, prior, copy = copy, max_iter = 200L,
                                   tol = 1e-8, cell_coupling = "occu_cover_lognormal",
                                   store_Q = TRUE)
   }
