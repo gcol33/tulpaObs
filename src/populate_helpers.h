@@ -415,10 +415,6 @@ inline void populate_latent(tulpa::ModelData& data, Rcpp::List latent_spec) {
     data.has_latent = true;
     data.latent_n_factors = Rcpp::as<int>(latent_spec["n_factors"]);
 
-    if (latent_spec.containsElementNamed("shared"))
-        data.latent_shared = Rcpp::as<bool>(latent_spec["shared"]);
-    if (latent_spec.containsElementNamed("scale"))
-        data.latent_scale = Rcpp::as<bool>(latent_spec["scale"]);
     if (latent_spec.containsElementNamed("constraint"))
         data.latent_constraint = Rcpp::as<int>(latent_spec["constraint"]);
     if (latent_spec.containsElementNamed("sigma_prior_rate"))

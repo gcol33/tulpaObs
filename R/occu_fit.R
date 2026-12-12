@@ -521,7 +521,6 @@
   if (!is.null(latent)) {
     spec$latent_spec <- list(
       n_factors = latent$n_factors,
-      shared = latent$shared,
       constraint = latent$constraint,
       sigma_prior_rate = latent$sigma_prior_rate
     )
