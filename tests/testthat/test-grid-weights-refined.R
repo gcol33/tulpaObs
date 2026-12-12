@@ -133,8 +133,13 @@ test_that("the areal product grid is measured on its named hyperparameters", {
 
 test_that("the sampled span read off a refined grid is the span its cell measure covers", {
   g <- .gwr_grid()
-  warm_of <- function(tg, refining) list(joint_fit = list(
-    theta_grid = tg, refining_axis = refining, axis_support = NULL))
+  # A joint fit names its block's axes `b1.<axis>`, in the grid and the tags.
+  warm_of <- function(tg, refining) {
+    colnames(tg) <- paste0("b1.", colnames(tg))
+    list(joint_fit = list(
+      theta_grid = tg, axis_support = NULL,
+      refining_axis = ifelse(nzchar(refining), paste0("b1.", refining), "")))
+  }
   base <- g$theta_grid[1:9, , drop = FALSE]
 
   refined <- tulpaObs:::.occu_cover_nuts_hyper_bounds(
