@@ -15,23 +15,12 @@
 #include "cell_coupling_occu_multiscale_cover.h"
 
 #include <tulpa/cell_coupling.h>
-#include <R_ext/Rdynload.h>
 #include <Rcpp.h>
 #include <memory>
 #include <string>
 #include <vector>
 
 namespace {
-
-inline tulpa::RegisterCellCouplingFn lookup_registrar() {
-    auto fp = (tulpa::RegisterCellCouplingFn) R_GetCCallable(
-        "tulpa", "tulpa_register_cell_coupling");
-    if (!fp) {
-        Rcpp::stop("tulpaObs: R_GetCCallable('tulpa', 'tulpa_register_cell_coupling') "
-                   "returned NULL -- tulpa not loaded or ABI mismatch.");
-    }
-    return fp;
-}
 
 // Rebuild the ragged per-cell plot-size structure from the flat R inputs:
 // `n_plots_per_cell[c]` plots for cell c, their visit counts read in order
@@ -230,7 +219,7 @@ std::string cpp_register_occu_multiscale_cover_coupling(
     Rcpp::IntegerVector n_plots_per_cell,
     Rcpp::IntegerVector plot_sizes_flat) {
     auto cps = build_cell_plot_sizes(n_plots_per_cell, plot_sizes_flat);
-    auto fp  = lookup_registrar();
+    auto fp  = tulpa::get_register_cell_coupling_fn();
     if (positive == "beta") {
         std::string nm = tulpaObs::BetaPositive::multiscale_spec_name();
         fp(nm.c_str(),

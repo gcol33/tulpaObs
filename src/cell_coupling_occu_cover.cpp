@@ -16,23 +16,12 @@
 #include "cell_coupling_occu_cover.h"
 
 #include <tulpa/cell_coupling.h>
-#include <R_ext/Rdynload.h>
 #include <Rcpp.h>
 #include <memory>
 #include <string>
 #include <vector>
 
 namespace {
-
-inline tulpa::RegisterCellCouplingFn lookup_registrar() {
-    auto fp = (tulpa::RegisterCellCouplingFn) R_GetCCallable(
-        "tulpa", "tulpa_register_cell_coupling");
-    if (!fp) {
-        Rcpp::stop("tulpaObs: R_GetCCallable('tulpa', 'tulpa_register_cell_coupling') "
-                   "returned NULL -- tulpa not loaded or ABI mismatch.");
-    }
-    return fp;
-}
 
 // Shared body: builds CellEtas / CellResponse / CellDerivs views over a
 // single synthetic cell and dispatches into `spec.evaluate_cell()`. The
@@ -192,14 +181,14 @@ static tulpa::CurvatureMode parse_curvature_(const std::string& s) {
 
 // [[Rcpp::export]]
 void cpp_register_occu_cover_lognormal_coupling() {
-    auto fp = lookup_registrar();
+    auto fp = tulpa::get_register_cell_coupling_fn();
     fp("occu_cover_lognormal",
        std::make_shared<tulpaObs::OccuCoverLognormalCoupling>());
 }
 
 // [[Rcpp::export]]
 void cpp_register_occu_cover_beta_coupling() {
-    auto fp = lookup_registrar();
+    auto fp = tulpa::get_register_cell_coupling_fn();
     fp("occu_cover_beta",
        std::make_shared<tulpaObs::OccuCoverBetaCoupling>());
 }
@@ -207,7 +196,7 @@ void cpp_register_occu_cover_beta_coupling() {
 // Identity-Gaussian positive arm.
 // [[Rcpp::export]]
 void cpp_register_occu_cover_gaussian_coupling() {
-    auto fp = lookup_registrar();
+    auto fp = tulpa::get_register_cell_coupling_fn();
     fp("occu_cover_gaussian",
        std::make_shared<tulpaObs::OccuCoverGaussianCoupling>());
 }
@@ -216,21 +205,21 @@ void cpp_register_occu_cover_gaussian_coupling() {
 // occupancy unit (the mean / median cover), evaluated once per cell.
 // [[Rcpp::export]]
 void cpp_register_occu_cover_lognormal_agg_coupling() {
-    auto fp = lookup_registrar();
+    auto fp = tulpa::get_register_cell_coupling_fn();
     fp("occu_cover_lognormal_agg",
        std::make_shared<tulpaObs::OccuCoverLognormalAggCoupling>());
 }
 
 // [[Rcpp::export]]
 void cpp_register_occu_cover_beta_agg_coupling() {
-    auto fp = lookup_registrar();
+    auto fp = tulpa::get_register_cell_coupling_fn();
     fp("occu_cover_beta_agg",
        std::make_shared<tulpaObs::OccuCoverBetaAggCoupling>());
 }
 
 // [[Rcpp::export]]
 void cpp_register_occu_cover_gaussian_agg_coupling() {
-    auto fp = lookup_registrar();
+    auto fp = tulpa::get_register_cell_coupling_fn();
     fp("occu_cover_gaussian_agg",
        std::make_shared<tulpaObs::OccuCoverGaussianAggCoupling>());
 }

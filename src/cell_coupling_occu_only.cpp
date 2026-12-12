@@ -12,23 +12,12 @@
 #include "cell_coupling_occu_only.h"
 
 #include <tulpa/cell_coupling.h>
-#include <R_ext/Rdynload.h>
 #include <Rcpp.h>
 #include <memory>
 #include <string>
 #include <vector>
 
 namespace {
-
-inline tulpa::RegisterCellCouplingFn lookup_registrar() {
-    auto fp = (tulpa::RegisterCellCouplingFn) R_GetCCallable(
-        "tulpa", "tulpa_register_cell_coupling");
-    if (!fp) {
-        Rcpp::stop("tulpaObs: R_GetCCallable('tulpa', 'tulpa_register_cell_coupling') "
-                   "returned NULL -- tulpa not loaded or ABI mismatch.");
-    }
-    return fp;
-}
 
 // Map the test-facing curvature string to the engine enum. "expected" /
 // "fisher" select the complete-data Fisher curvature; anything else is the
@@ -44,7 +33,7 @@ static tulpa::CurvatureMode parse_curvature_(const std::string& s) {
 
 // [[Rcpp::export]]
 void cpp_register_occu_only_coupling() {
-    auto fp = lookup_registrar();
+    auto fp = tulpa::get_register_cell_coupling_fn();
     fp("occu_only", std::make_shared<tulpaObs::OccuOnlyCoupling>());
 }
 

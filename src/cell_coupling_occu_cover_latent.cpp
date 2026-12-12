@@ -14,23 +14,12 @@
 #include "cell_coupling_occu_cover_latent.h"
 
 #include <tulpa/cell_coupling.h>
-#include <R_ext/Rdynload.h>
 #include <Rcpp.h>
 #include <memory>
 #include <string>
 #include <vector>
 
 namespace {
-
-inline tulpa::RegisterCellCouplingFn lookup_registrar() {
-    auto fp = (tulpa::RegisterCellCouplingFn) R_GetCCallable(
-        "tulpa", "tulpa_register_cell_coupling");
-    if (!fp) {
-        Rcpp::stop("tulpaObs: R_GetCCallable('tulpa', 'tulpa_register_cell_coupling') "
-                   "returned NULL -- tulpa not loaded or ABI mismatch.");
-    }
-    return fp;
-}
 
 // Convert an R list of per-unit cover-value vectors to the C++ ragged layout
 // the stateful spec captures (indexed by global pos-arm row).
@@ -167,7 +156,7 @@ Rcpp::List eval_one_latent_cell_(double               eta_psi,
 void cpp_register_occu_cover_lognormal_latent_coupling(Rcpp::List cover_values,
                                                        double     sigma_eps,
                                                        int        n_quad = 1) {
-    auto fp = lookup_registrar();
+    auto fp = tulpa::get_register_cell_coupling_fn();
     fp("occu_cover_lognormal_latent",
        std::make_shared<tulpaObs::OccuCoverLognormalLatentCoupling>(
            as_site_data(cover_values), sigma_eps, n_quad));
@@ -177,7 +166,7 @@ void cpp_register_occu_cover_lognormal_latent_coupling(Rcpp::List cover_values,
 void cpp_register_occu_cover_beta_latent_coupling(Rcpp::List cover_values,
                                                   double     phi_prec,
                                                   int        n_quad = 15) {
-    auto fp = lookup_registrar();
+    auto fp = tulpa::get_register_cell_coupling_fn();
     fp("occu_cover_beta_latent",
        std::make_shared<tulpaObs::OccuCoverBetaLatentCoupling>(
            as_site_data(cover_values), phi_prec, n_quad));
