@@ -40,7 +40,7 @@
   arms_out  <- tulpaObs:::.occu_cover_build_joint_arms(
     model = model, sigma_pos_init = sigma_pos,
     alpha_axis = tulpaObs:::.tobs_alpha_axis(c(0, 1.0)),
-    positive = "lognormal", multi = FALSE, n_cells = N,
+    positive = "lognormal", multi = TRUE, n_cells = N,
     site_cell = seq_len(N), cover_aggregate = "none")
   responses <- arms_out$responses
   csr <- tulpaObs:::.occu_cover_adj_to_csr(adj)
@@ -48,7 +48,8 @@
                 adj_row_ptr = csr$adj_row_ptr, adj_col_idx = csr$adj_col_idx,
                 n_neighbors = csr$n_neighbors, sigma_grid = c(0.5, 1.0),
                 spatial_idx = lapply(responses, function(a) as.integer(a$spatial_idx)))
-  list(responses = responses, prior = prior, sigma_pos = sigma_pos,
+  copy <- list(arm = "pos", block = 1L, alpha_grid = c(0, 1.0))
+  list(responses = responses, prior = prior, copy = copy, sigma_pos = sigma_pos,
        n_arms = length(responses))
 }
 
@@ -100,10 +101,10 @@
 
   # Independent single-species fits at the dense grid (the oracle). store_Q so
   # the per-grid inner-covariance precision is returned and can be compared.
-  s0 <- tulpa:::tulpa_nl_joint_single(b0$responses, b0$prior, copy = NULL,
+  s0 <- tulpa:::tulpa_nl_joint_single(b0$responses, b0$prior, copy = b0$copy,
           max_iter = 200L, tol = 1e-8, cell_coupling = "occu_cover_lognormal",
           store_Q = TRUE)
-  s1 <- tulpa:::tulpa_nl_joint_single(b1$responses, b1$prior, copy = NULL,
+  s1 <- tulpa:::tulpa_nl_joint_single(b1$responses, b1$prior, copy = b1$copy,
           max_iter = 200L, tol = 1e-8, cell_coupling = "occu_cover_lognormal",
           store_Q = TRUE)
 
@@ -117,7 +118,7 @@
   phi_batch <- matrix(0, na, 2L)
   phi_batch[3, ] <- c(b0$sigma_pos, b1$sigma_pos)
 
-  bat <- tulpa:::tulpa_nl_joint_batch(b0$responses, b0$prior, copy = NULL,
+  bat <- tulpa:::tulpa_nl_joint_batch(b0$responses, b0$prior, copy = b0$copy,
           n_batch = 2L, y_batch = y_batch, phi_batch = phi_batch,
           max_iter = 200L, tol = 1e-8, cell_coupling = "occu_cover_lognormal",
           store_Q = TRUE)

@@ -78,7 +78,7 @@ test_that("the reported copy-scale posterior is that weighted sum", {
   j <- f$fit$joint_fit
   ok <- which(is.finite(j$log_marginal))
   w  <- j$weights[ok]; w[!is.finite(w) | w < 0] <- 0; w <- w / sum(w)
-  a  <- as.numeric(j$theta_grid[ok, "alpha"])
+  a  <- as.numeric(j$theta_grid[ok, "b1.alpha"])
 
   m  <- sum(w * a)
   sd <- sqrt(max(sum(w * a^2) - m^2, 0))
@@ -88,7 +88,7 @@ test_that("the reported copy-scale posterior is that weighted sum", {
   hs <- f$fit$hyper_summary
   expect_equal(hs$sd_grid[hs$parameter == "alpha"], sd, tolerance = 1e-10)
   # The reported SD is the engine's read of the copy axis.
-  expect_equal(unname(f$fit$sds[["alpha"]]), unname(j$theta_sd[["alpha"]]),
+  expect_equal(unname(f$fit$sds[["alpha"]]), unname(j$theta_sd[["b1.alpha"]]),
                tolerance = 1e-12)
 
   # Recomputed against the likelihood alone the mean moves, so a consumer that
@@ -98,5 +98,5 @@ test_that("the reported copy-scale posterior is that weighted sum", {
 
   # The declared prior the weights carry, read back off the fit.
   expect_identical(j$copy_atom$prior_mass, tulpa:::.TULPA_COPY_ATOM_MASS)
-  expect_equal(j$copy_atom$posterior_mass, sum(w[a == 0]), tolerance = 1e-10)
+  expect_equal(unname(j$copy_atom$posterior_mass), sum(w[a == 0]), tolerance = 1e-10)
 })

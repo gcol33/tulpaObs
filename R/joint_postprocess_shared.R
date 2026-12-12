@@ -63,6 +63,11 @@
   which(mask)
 }
 
+# The outer-grid cells a posterior average runs over. A cell the engine pruned
+# has weight 0 and reads NA in every per-cell matrix, so it has to leave the sum
+# rather than enter it as 0 * NA.
+.tobs_mass_cells <- function(w) which(is.finite(w) & w > 0)
+
 
 # Outer-grid cells whose inner Newton converged, their softmax weights, and the
 # reconciled `fit$weights`.

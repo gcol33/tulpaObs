@@ -280,7 +280,7 @@
   # prefix-matches ("alpha" would resolve to "alpha_trend"/"alpha_mcar").
   hyper_opt <- function(name) if (name %in% names(hyper_means))
                                 hyper_means[[name]] else NULL
-  # pick2 reads a multi-block axis column (`b<k>.<axis>`) under a public name.
+  # pick2 reads a block axis column (`b<k>.<axis>`) under a public name.
   #
   # `skip` suppresses an amplitude axis the fit's own spec says is not a
   # parameter. On the multi-block driver a DECOUPLED field still carries a copy
@@ -345,7 +345,7 @@
   # The pairs are resolved once `sds` holds the reported hyperparameter SD.
   field_sd_pairs <- list()
   put_field_sd <- function(sigma_name, out_name) {
-    if (is.null(hyper_means[[sigma_name]])) return(invisible())
+    if (is.null(hyper_opt(sigma_name))) return(invisible())
     field_sd_pairs[[out_name]] <<- sigma_name
   }
   # A field block's SD under either parameterization: `b<k>.sigma` when the
@@ -418,8 +418,8 @@
     }
     pick2("alpha_mcar", "b1.alpha", skip = isTRUE(ctx$alpha_decoupled))
     pick("phi_pos", phi_pos_public, sd_family = phi_pos_family)
-  } else if (has_trend || has_any_re || has_pos_armspec || has_residual) {
-    # Multi-block: block 1 is the intercept field, blocks 2.. the trend fields,
+  } else {
+    # Block 1 is the intercept field, blocks 2.. the trend fields,
     # then the RE block(s). A single trend field keeps the bare
     # sigma_trend/alpha_trend names; several are indexed (sigma_trend1, ...).
     # Each RE block's SD is reported by `re_sig_names[i]` (sigma_re / sigma_re_p /
@@ -475,7 +475,7 @@
     # scale`); the intercept scale is 1. Divides the stored hyper mean / SD / per-
     # cell values so the fit summary AND its vcov are on the natural scale.
     rescale_hyper <- function(nm, s) {
-      if (s == 1 || is.null(hyper_means[[nm]])) return(invisible())
+      if (s == 1 || is.null(hyper_opt(nm))) return(invisible())
       hyper_means[[nm]] <<- hyper_means[[nm]] / s
       hyper_sds  [[nm]] <<- hyper_sds  [[nm]] / s
       hyper_vals [[nm]] <<- hyper_vals [[nm]] / s
@@ -507,7 +507,7 @@
           nm <- if (nc == 1L) base else paste0(base, "_", tags[cc])
           pick2(nm, sprintf("b%d.sigma", PP[cc]))
           rescale_hyper(nm, sc[cc])
-          sigma_vec[cc] <- hyper_means[[nm]] %||% NA_real_
+          sigma_vec[cc] <- hyper_opt(nm) %||% NA_real_
         }
       } else {
         p_f <- nc; P1 <- PP[1L]
@@ -544,17 +544,6 @@
       re_terms[[i]]$cor   <- cor_mat
     }
     pick("phi_pos", phi_pos_public, sd_family = phi_pos_family)
-  } else {
-    # `alpha` carries the same guard as its two siblings above. On the
-    # single-block driver a decoupled block builds no amplitude axis at all, so
-    # the pick no-ops on absence and the guard is redundant -- but the fused
-    # batch path reaches this branch with a MULTI-block engine fit whose
-    # decoupled block does keep a pinned axis, renamed from `b1.alpha` to bare
-    # `alpha` before the summary resolves. Unguarded, that pinned zero is
-    # reported as an estimate on the fused route and on no other.
-    pick("sigma"); pick("alpha", skip = isTRUE(ctx$alpha_decoupled))
-    pick("phi_pos", phi_pos_public, sd_family = phi_pos_family)
-    put_field_sd("sigma", "field_sd")
   }
   # Free-parameter count for the AIC / BIC penalty, taken BEFORE the outer
   # hyperparameters are appended: those are integrated over the outer grid, not

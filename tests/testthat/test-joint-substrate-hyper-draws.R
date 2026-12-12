@@ -47,9 +47,9 @@ test_that("occu_cover joint draws continuize sigma/alpha/phi_pos, matching theta
   ))
   jf <- fit$joint_fit
   # This fit has no `share()` copy, so its outer grid is just the field
-  # amplitude (`sigma`) and the beta arm's dispersion (`phi_pos`) -- no
+  # precision (`b1.tau`) and the beta arm's dispersion (`phi_pos`) -- no
   # `alpha` axis (the field is not coupled onto the cover arm).
-  expect_true(all(c("sigma", "phi_pos") %in% colnames(jf$theta_grid)))
+  expect_setequal(colnames(jf$theta_grid), c("b1.tau", "phi_pos"))
   n_grid <- nrow(jf$theta_grid)
 
   set.seed(1)
@@ -65,12 +65,12 @@ test_that("occu_cover joint draws continuize sigma/alpha/phi_pos, matching theta
     expect_gt(length(unique(hyper[, ax])), n_grid)
     # Reproduces the fit's own reported interval to Monte Carlo error (the
     # SAME within-cell construction, sampled rather than integrated).
-    expect_equal(unname(median(hyper[, ax])), unname(jf$theta_median[[ax]]),
-                 tolerance = 0.05)
-    expect_equal(unname(stats::quantile(hyper[, ax], 0.025)),
-                 unname(jf$theta_ci_lo[[ax]]), tolerance = 0.1)
-    expect_equal(unname(stats::quantile(hyper[, ax], 0.975)),
-                 unname(jf$theta_ci_hi[[ax]]), tolerance = 0.1)
+    # Both axes are positive, and the precision has a long upper tail, so the
+    # quantiles are compared on the log coordinate the axis is laid on.
+    q <- log(unname(stats::quantile(hyper[, ax], c(0.025, 0.5, 0.975))))
+    expect_equal(q[[2L]], log(jf$theta_median[[ax]]), tolerance = 0.05)
+    expect_equal(q[[1L]], log(jf$theta_ci_lo[[ax]]), tolerance = 0.1)
+    expect_equal(q[[3L]], log(jf$theta_ci_hi[[ax]]), tolerance = 0.1)
   }
 
   # `.tobs_joint_draws()` (predict / WAIC / ppc's shared entry point) carries
@@ -79,9 +79,9 @@ test_that("occu_cover joint draws continuize sigma/alpha/phi_pos, matching theta
   # that latent was drawn at.
   bundle <- tulpaObs:::.tobs_joint_draws(fit, n = 5000L)
   expect_identical(colnames(bundle$hyper), colnames(jf$theta_grid))
-  expect_gt(length(unique(bundle$hyper[, "sigma"])), n_grid)
+  expect_gt(length(unique(bundle$hyper[, "b1.tau"])), n_grid)
   expect_gt(length(unique(bundle$hyper[, "phi_pos"])), n_grid)
   expect_equal(bundle$blocks[[1L]]$amp_occ,
-               unname(jf$theta_grid[bundle$cells, "sigma"]))
+               1 / sqrt(unname(jf$theta_grid[bundle$cells, "b1.tau"])))
   expect_equal(bundle$disp, unname(jf$theta_grid[bundle$cells, "phi_pos"]))
 })

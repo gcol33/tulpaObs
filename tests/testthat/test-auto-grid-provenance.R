@@ -47,8 +47,6 @@ test_that("the alpha and sigma defaults read the engine's axes (#209)", {
   # the auto_grid() marker.
   matches <- tulpa:::.nl_axis_matches_default
   expect_true(matches(tulpaObs:::.tobs_default_sigma_grid(),
-                      "sigma_grid", ".joint_areal"))
-  expect_true(matches(tulpaObs:::.tobs_default_sigma_grid(),
                       "sigma_grid", ".copy"))
   expect_true(matches(tulpaObs:::.tobs_default_alpha_grid(),
                       "alpha_grid", ".copy"))

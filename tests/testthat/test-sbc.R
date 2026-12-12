@@ -214,7 +214,7 @@ test_that("the refit rebuilds a STATED copy axis, not the engine default", {
   m  <- sbc(fx$fit, model.only = TRUE, fit.control = .sbc_fit_control(fx))
 
   axis_of <- function(f)
-    sort(unique(as.numeric(tulpaObs:::.tobs_joint_fit(f)$theta_grid[, "alpha"])))
+    sort(unique(as.numeric(tulpaObs:::.tobs_joint_fit(f)$theta_grid[, "b1.alpha"])))
 
   # Stated nodes are densified, not replaced, so the request is a subset of
   # what either fit integrates -- and the two integrate the same thing.

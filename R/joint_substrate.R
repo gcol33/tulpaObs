@@ -69,9 +69,9 @@
 #
 # The copy-coefficient and field-SD axes are READ from the engine rather than
 # restated here. Both fields are bound in the engine's `.NL_FAMILY_AXES` on the
-# very paths these grids reach -- `alpha_grid` and `sigma_grid` on `.copy`,
-# `sigma_grid` on `.joint_areal` -- so `.nl_axis_matches_default()` recognises
-# a grid carrying those nodes as a default by VALUE, independently of the
+# path these grids reach -- `alpha_grid` and `sigma_grid` on `.copy` -- so
+# `.nl_axis_matches_default()` recognises a grid carrying those nodes as a
+# default by VALUE, independently of the
 # `auto_grid()` marker. Reading holds that recognition in step permanently: it
 # is the belt that still classifies the axis as ours after a reshape has
 # dropped the marker, which is the failure filed, and a restated copy loses the
@@ -680,8 +680,9 @@
   as.numeric(theta_grid[cells, col])
 }
 
-# Resolve a grid amplitude axis to a per-draw vector. A multi-block fit prefixes
-# the axis with its block (`b<k>.sigma`); a single-block fit uses the bare name.
+# Resolve a grid amplitude axis to a per-draw vector. The engine's joint fits
+# prefix the axis with its block (`b<k>.sigma`); a grid built here may name it
+# bare.
 # `cells` is the outer-grid cell each draw came from, so the returned length-n
 # vector carries the amplitude active for that draw. A missing axis returns a
 # constant `default`.

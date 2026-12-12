@@ -114,7 +114,7 @@ test_that("hyper_summary reads each hyperparameter's own engine axis", {
   fit <- .hs_fit(fx, fx$y$a, fx$y_pos[[1L]], .hs_ctrl)
   expect_true(all(c("sigma", "phi_pos") %in% fit$hyper_summary$parameter))
   expect_identical(fit$hyper_axis[c("sigma", "phi_pos")],
-                   c(sigma = "sigma", phi_pos = "phi_pos"))
+                   c(sigma = "b1.tau", phi_pos = "phi_pos"))
   .hs_expect_engine_read(fit)
   expect_true(all(is.finite(fit$hyper_summary$sd)))
   expect_true(all(fit$hyper_summary$lwr <= fit$hyper_summary$upr))
@@ -122,7 +122,7 @@ test_that("hyper_summary reads each hyperparameter's own engine axis", {
   jf <- fit$joint_fit
   ok <- is.finite(jf$log_marginal)
   w <- jf$weights[ok] / sum(jf$weights[ok])
-  sg <- jf$theta_grid[ok, "sigma"]
+  sg <- 1 / sqrt(jf$theta_grid[ok, "b1.tau"])
   expect_equal(fit$hyper_summary$sd_grid[fit$hyper_summary$parameter == "sigma"],
                sqrt(sum(w * sg^2) - sum(w * sg)^2), tolerance = 1e-8)
   hyper <- fit$hyper_summary$parameter

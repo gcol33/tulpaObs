@@ -144,7 +144,7 @@ test_that("max.grid.cells reaches the engine's grid ceiling on every joint famil
 test_that("the joint path refuses a per-axis auto.recenter policy", {
   fx <- oc_grid_fixture()
   expect_error(oc_grid_fit(fx, list(auto.recenter = "rail")),
-               "per-axis placement policy")
+               "auto_recenter must be TRUE or FALSE")
 })
 
 

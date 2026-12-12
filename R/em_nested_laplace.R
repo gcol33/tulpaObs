@@ -127,7 +127,8 @@
   if (is.null(fe) || !is.matrix(fe) || ncol(fe) != n_rows) return(NULL)
   w <- occ_fit$weights
   if (is.null(w) || length(w) != nrow(fe)) return(NULL)
-  as.numeric(crossprod(fe, w / sum(w)))
+  on <- .tobs_mass_cells(w)
+  as.numeric(crossprod(fe[on, , drop = FALSE], w[on] / sum(w[on])))
 }
 
 # Field-aware state linear predictor for a nested-Laplace E-step.
@@ -374,6 +375,10 @@
   if (!is.null(fe) && is.matrix(fe) && ncol(fe) == n_rows &&
       !is.null(w) && length(w) == nrow(fe)) {
     have_var <- !is.null(fev) && is.matrix(fev) && all(dim(fev) == dim(fe))
+    on <- .tobs_mass_cells(w)
+    w  <- w[on]
+    fe <- fe[on, , drop = FALSE]
+    if (have_var) fev <- fev[on, , drop = FALSE]
     psi_mean <- .nested_psi_mean(fe, if (have_var) fev else NULL, w)
     if (have_var) {
       q <- .nested_psi_quantiles(fe, fev, w, probs = c(0.025, 0.975))
@@ -393,7 +398,10 @@
     n_grid <- nrow(modes)
     if (ncol(modes) < p_occ) return(NULL)
     if (is.null(w)) w <- rep(1 / n_grid, n_grid)
-    w <- w / sum(w)
+    on     <- .tobs_mass_cells(w)
+    modes  <- modes[on, , drop = FALSE]
+    n_grid <- length(on)
+    w      <- w[on] / sum(w[on])
     eta <- X_occ %*% t(modes[, seq_len(p_occ), drop = FALSE])
     for (k in seq_len(n_grid)) {
       fld <- .nested_field_from_mode(latent_prior, modes[k, ], p_occ, n_rows)

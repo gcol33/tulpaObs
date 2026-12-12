@@ -245,11 +245,8 @@ test_that("the compiled axis is the axis the fit integrates", {
   # and the second runs whatever `adaptive.grid` is. With only the first off,
   # this fit integrates c(0.25, 0.5, 0.7303, 1, 1.5) -- inside the stated range,
   # so the axis is still bounded by what the formula wrote, but not equal to it.
-  # theta_grid labels the copy axis "alpha" on a single-block fit and
-  # "b<k>.alpha" on a multi-block one.
   tg    <- fit$joint_fit$theta_grid %||% fit$joint$theta_grid
-  col   <- if ("b1.alpha" %in% colnames(tg)) "b1.alpha" else "alpha"
-  nodes <- sort(unique(as.numeric(tg[, col])))
+  nodes <- sort(unique(as.numeric(tg[, "b1.alpha"])))
   expect_equal(nodes, sort(g))
 })
 
@@ -400,7 +397,7 @@ test_that("a stated alpha grid states NODES, and the span reaches past them (#30
   # what the formula said, to the bit. What refinement moves is the density.
   nodes_of <- function(...) {
     tg <- fit_at(...)$joint_fit$theta_grid
-    sort(unique(as.numeric(tg[, match("alpha", colnames(tg))])))
+    sort(unique(as.numeric(tg[, match("b1.alpha", colnames(tg))])))
   }
   n2a <- nodes_of(c(0.2, 0.5))
   expect_equal(range(n2a), c(0.2, 0.5))

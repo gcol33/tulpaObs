@@ -331,9 +331,9 @@ test_that("a fused batch with a one-node phi.grid.pos holds the node for every s
 
 # ---- a fused species fit is the object its own tobs() call returns ----
 
-# The fit fields that record wall-clock time, which no two runs share, at any
-# depth of a fit.
-.batch_timing_fields <- c("timing", "diagnose_cost_ratio", "elapsed",
+# The fit fields that record the cost of a run at any depth of a fit: wall-clock
+# time, and the device tally of solver stages, which counts a shared solve once.
+.batch_timing_fields <- c("stages", "timing", "diagnose_cost_ratio", "elapsed",
                           "run_time", "runtime")
 
 .batch_drop_timing <- function(x) {

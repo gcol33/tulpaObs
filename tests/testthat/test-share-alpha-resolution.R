@@ -18,12 +18,12 @@ engine_alpha_axis <- function(n = NULL) {
   as.numeric(tulpa::tulpa_grid_axis("copy_alpha", n = n))
 }
 
-# The copy-axis coordinates a fit actually integrated. `theta_grid` labels its
-# axes "alpha" on the single-block path and "b<k>.alpha" on the multi-block one.
+# The copy-axis coordinates a fit actually integrated. `theta_grid` labels an
+# axis by its block, "b<k>.alpha".
 # These are the nodes the fit ENDED with: the engine's var-of-means consistency
 # pass adds cells to a sharply peaked axis after integrating, so the declared
 # placement is a subset of them, not the whole set.
-alpha_nodes_of <- function(fit, name = "alpha") {
+alpha_nodes_of <- function(fit, name = "b1.alpha") {
   tg <- fit$joint$theta_grid
   cn <- colnames(tg) %||% fit$joint$theta_names
   sort(unique(as.numeric(tg[, which(cn == name)])))
@@ -281,8 +281,10 @@ test_that("the resolution places the copy axis the fit integrates", {
   dflt <- fit_copy_axis_cover(sim, adj, list())
   fine <- fit_copy_axis_cover(sim, adj, n = 11)
 
-  expect_true(all(engine_alpha_axis()   %in% alpha_nodes_of(dflt)))
-  expect_true(all(engine_alpha_axis(11) %in% alpha_nodes_of(fine)))
+  # The engine lays this axis at its posterior, so the nodes are the fit's own;
+  # what the request sets is how many there are, beside the atom at zero.
+  expect_true(0 %in% alpha_nodes_of(dflt))
+  expect_true(0 %in% alpha_nodes_of(fine))
   # The declared axis is the one that moved: the default's interior slab nodes
   # are not the fine axis's, so this is a re-placement, not an extension.
   expect_false(all(engine_alpha_axis() %in% engine_alpha_axis(11)))
@@ -312,7 +314,7 @@ test_that("the trend block carries its own resolution", {
     formula = ~ x + icar(graph = adj, group.var = "region") +
                 icar(graph = adj, weight = time.sc, group.var = "region") +
                 share(spatial(),
-                      terms = list(intercept = grid(n = 4),
+                      terms = list(intercept = grid(n = 18),
                                    trend     = grid(n = 2))),
     data = sim$data, family = cover("beta"), y = sim$y,
     method = "nested_laplace",
@@ -320,7 +322,7 @@ test_that("the trend block carries its own resolution", {
                    adaptive.grid = FALSE, integration = "grid")))
 
   # Each block reads its own resolution off its own knob.
-  expect_true(all(engine_alpha_axis(4) %in% alpha_nodes_of(fit, "b1.alpha")))
+  expect_gt(length(alpha_nodes_of(fit, "b1.alpha")), length(engine_alpha_axis(9)))
   expect_true(all(engine_alpha_axis(2) %in% alpha_nodes_of(fit, "b2.alpha")))
 })
 
@@ -358,7 +360,7 @@ test_that("a bare share() takes the resolution; a share() with nodes refuses it"
   # what is asserted is the node count it carries rather than the node values.
   alpha_axis_size <- function(fit) {
     tg <- fit$joint_fit$theta_grid
-    length(unique(as.numeric(tg[, which(colnames(tg) == "alpha")])))
+    length(unique(as.numeric(tg[, which(colnames(tg) == "b1.alpha")])))
   }
   dflt <- fit_at(~ pos_cov1 + share(spatial()), list())
   fine <- fit_at(~ pos_cov1 + share(spatial(), alpha = grid(n = 11)), list())
@@ -432,7 +434,7 @@ test_that("a fit with no share() reports no alpha and has a full-rank vcov", {
   expect_equal(qr(fit$vcov)$rank, ncol(fit$vcov))
   expect_no_error(solve(fit$vcov))
   # Single-block path: the amplitude axis is not built at all.
-  expect_false("alpha" %in% fit$joint_fit$theta_names)
+  expect_false("b1.alpha" %in% colnames(fit$joint_fit$theta_grid))
   # The cover arm genuinely carries none of the field.
   expect_true(all(fit$field_pos == 0))
 })

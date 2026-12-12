@@ -940,19 +940,16 @@
   beta_pos <- as.numeric(crossprod(w, modes[, bpos_idx, drop = FALSE]))
 
   tg     <- fit$theta_grid[ok, , drop = FALSE]
-  # Block b's axis is named bare on the single-block grid and `b<k>.` prefixed on
-  # the multi-block one.
+  cells  <- seq_len(nrow(tg))
   pick   <- function(nm, b) {
-    j <- match(sprintf("b%d.%s", b, nm), colnames(fit$theta_grid))
-    if (is.na(j) && b == 1L) j <- match(nm, colnames(fit$theta_grid))
-    if (is.na(j)) return(NA_real_)
-    sum(w * as.numeric(tg[, j]))
+    sum(w * .tobs_joint_amp(tg, cells, NULL, b, nm, default = NA_real_))
   }
   blocks <- lapply(seq_len(1L + n_trend), function(b) {
     field_idx <- f0[[b]] + seq_len(n_cells)
     fld <- as.numeric(crossprod(w, modes[, field_idx, drop = FALSE]))
     list(field = fld - mean(fld),                 # sum-to-zero convention
-         sigma = pick("sigma", b), alpha = pick("alpha", b),
+         sigma = sum(w * .tobs_joint_field_sd(tg, cells, NULL, b)),
+         alpha = pick("alpha", b),
          rho   = if (identical(type, "car_proper")) pick("rho_car", b)
                  else if (identical(type, "bym2")) pick("rho", b) else 1.0,
          alpha_upper = alpha_upper(b),
@@ -1020,15 +1017,11 @@
 # returns NULL and the hyper stays pinned.
 .occu_cover_nuts_hyper_bounds <- function(warm, type, block = 1L) {
   tg <- warm$joint_fit$theta_grid
-  # The single-block warm grid names its axes bare (`sigma`); the multi-block one
-  # prefixes each block (`b2.sigma`), so a block reads its own axis under either
-  # spelling.
   sup <- warm$joint_fit$axis_support
   ax <- function(nm, positive_only = FALSE) {
     if (is.null(tg) || is.null(colnames(tg))) return(NULL)
     a <- sprintf("b%d.%s", block, nm)
     j <- match(a, colnames(tg))
-    if (is.na(j) && block == 1L) { a <- nm; j <- match(a, colnames(tg)) }
     if (is.na(j)) return(NULL)
     v <- as.numeric(tg[, j]); v <- v[is.finite(v)]
     if (positive_only) v <- v[v > 0]
@@ -1044,7 +1037,9 @@
       # included.
       refining <- warm$joint_fit$refining_axis
       base <- !nzchar(tulpa::tulpa_hyper_slice_home(refining, nrow(tg)))
-      specs <- tulpa::tulpa_joint_axis_specs_from_grid(tg[base, , drop = FALSE])
+      specs <- tulpa::tulpa_joint_axis_specs_from_grid(
+        tg[base, , drop = FALSE],
+        axis_support = warm$joint_fit$log_hyperprior_support)
       r <- tulpa::tulpa_hyper_grid_supports(tg, specs, refining = refining)[[a]]
     }
     if (is.null(r)) return(NULL)
@@ -1067,7 +1062,17 @@
     attr(r, "nodes") <- range(v)
     r
   }
-  list(sigma = ax("sigma"),
+  # A field without a copy rides its precision axis. The span of sigma is that
+  # of 1 / sqrt(tau), end for end reversed.
+  field_sd <- function() {
+    r <- ax("sigma")
+    if (!is.null(r)) return(r)
+    t <- ax("tau", positive_only = TRUE)
+    if (is.null(t)) return(NULL)
+    structure(rev(1 / sqrt(as.numeric(t))),
+              nodes = rev(1 / sqrt(attr(t, "nodes"))))
+  }
+  list(sigma = field_sd(),
        alpha = ax("alpha", positive_only = TRUE),
        rho   = switch(type, bym2 = ax("rho"), car_proper = ax("rho_car"), NULL))
 }
@@ -1078,10 +1083,10 @@
 # A rho axis is BOUNDED -- the bym2 mixing weight lives in (0, 1), the
 # proper-CAR correlation in (0, 1 / lambda_max) for the largest eigenvalue of
 # the symmetrically normalised adjacency -- and the declared span can leave it.
-# tulpa classifies every `rho*` axis as evenly spaced, so its support reaches
-# half a node step past the outermost node on the NATURAL scale, while the
-# proper-CAR default nodes (0.5, 0.8, 0.95, 0.99) are laid out logit-spaced:
-# that step lands at 1.01, which is not a correlation.
+# A `rho*` axis read without the support its block declares is taken as evenly
+# spaced, so its span reaches half a node step past the outermost node on the
+# NATURAL scale, while the proper-CAR default nodes (0.5, 0.8, 0.95, 0.99) are
+# laid out logit-spaced: that step lands at 1.01, which is not a correlation.
 #
 # Where the span leaves the interval it falls back to the outermost NODE, the
 # last value the outer quadrature evaluated. Taking the interval's own open edge

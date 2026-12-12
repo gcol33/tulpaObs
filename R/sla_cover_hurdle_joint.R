@@ -56,11 +56,14 @@
   }
   phi_k <- x_lat[phi_start + seq_len(n_s_phi)]
 
-  has_rho <- "rho" %in% colnames(theta_grid)
-  if (!is.null(theta_start) && has_rho) {
+  if (!is.null(theta_start)) {
     n_s_theta    <- as.integer(layout$n_x - theta_start)
     theta_k      <- x_lat[theta_start + seq_len(n_s_theta)]
-    rho_k        <- theta_grid[k, "rho"]
+    rho_k        <- .tobs_joint_amp(theta_grid, k, NULL, 1L, "rho", NA_real_)
+    if (is.na(rho_k)) {
+      stop("This joint BYM2 fit carries no mixing-weight axis (`rho`).",
+           call. = FALSE)
+    }
     scale_factor <- as.numeric(attr(fit, "scale_factor") %||% 1.0)
     sqrt(max(rho_k, 0) + 1e-10) * scale_factor * phi_k +
       sqrt(max(1 - rho_k, 0) + 1e-10) * theta_k
@@ -335,16 +338,24 @@
     return(list(gamma_occ = NULL, gamma_pos = NULL, valid = FALSE,
                 reason = "could not invert joint Q (no inner variance)"))
   }
+  cells     <- .tobs_mass_cells(weights)
+  n_grid    <- length(cells)
+  weights   <- weights[cells] / sum(weights[cells])
+  inner_var <- inner_var[cells, , drop = FALSE]
+  if (n_grid == 0L || !all(is.finite(inner_var))) {
+    return(list(gamma_occ = NULL, gamma_pos = NULL, valid = FALSE,
+                reason = "no inner variance at a grid cell carrying mass"))
+  }
 
   gamma_grid_occ <- matrix(NA_real_, n_grid, p_occ)
   gamma_grid_pos <- matrix(NA_real_, n_grid, p_pos)
   for (k in seq_len(n_grid)) {
     g_occ <- tryCatch(
-      .sla_inner_gamma_joint(k, bocc_idx, fit, enc, positive),
+      .sla_inner_gamma_joint(cells[k], bocc_idx, fit, enc, positive),
       error = function(e) rep(NA_real_, p_occ)
     )
     g_pos <- tryCatch(
-      .sla_inner_gamma_joint(k, bpos_idx, fit, enc, positive),
+      .sla_inner_gamma_joint(cells[k], bpos_idx, fit, enc, positive),
       error = function(e) rep(NA_real_, p_pos)
     )
     if (length(g_occ) == p_occ) gamma_grid_occ[k, ] <- g_occ
@@ -361,8 +372,8 @@
   # Posterior-weighted marginal means / variances (var-of-means +
   # mean-of-var). Reuses the same arithmetic as the SE path in
   # fit_cover_hurdle_joint_nested.
-  modes_occ <- fit$modes[, bocc_idx, drop = FALSE]
-  modes_pos <- fit$modes[, bpos_idx, drop = FALSE]
+  modes_occ <- fit$modes[cells, bocc_idx, drop = FALSE]
+  modes_pos <- fit$modes[cells, bpos_idx, drop = FALSE]
   mu_occ <- as.numeric(crossprod(weights, modes_occ))
   mu_pos <- as.numeric(crossprod(weights, modes_pos))
   vom_occ <- as.numeric(crossprod(weights, modes_occ^2)) - mu_occ^2

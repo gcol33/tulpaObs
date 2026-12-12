@@ -67,7 +67,7 @@ alpha_nodes_of <- function(fit) {
   tg <- fit$joint$theta_grid
   cn <- colnames(tg)
   if (is.null(cn)) cn <- fit$joint$theta_names
-  sort(unique(as.numeric(tg[, which(cn == "alpha")])))
+  sort(unique(as.numeric(tg[, which(cn == "b1.alpha")])))
 }
 
 # Posterior weight the fit puts on one copy-axis coordinate.
@@ -75,7 +75,7 @@ alpha_node_weight <- function(fit, node) {
   tg <- fit$joint$theta_grid
   cn <- colnames(tg)
   if (is.null(cn)) cn <- fit$joint$theta_names
-  a <- as.numeric(tg[, which(cn == "alpha")])
+  a <- as.numeric(tg[, which(cn == "b1.alpha")])
   sum(fit$joint$weights[abs(a - node) < 1e-9])
 }
 
@@ -122,15 +122,15 @@ test_that("refinement densifies a stated copy axis and never extends it", {
     # count runs 5 to 9 against the 4 stated. Without them the coverage number
     # below is not evidence about the adaptive path -- the fixed grid covers
     # this truth too, for the reason the next test measures.
-    expect_true("alpha" %in% adaptive_axes_of(fit))
+    expect_true("b1.alpha" %in% adaptive_axes_of(fit))
     expect_equal(max(alpha_nodes_of(fit)), max(alpha_pin_for_test))
     expect_gt(length(alpha_nodes_of(fit)), length(alpha_pin_for_test))
     # Marginalized 95% quantile CI on alpha. Wald mean +/- 1.96*sd over-rejects
     # in this regime because the alpha posterior is right-skewed once the copy
     # amplitude piles against the axis edge. Quantile CI is the engine's
     # documented summary for skew axes.
-    alpha_lo <- fit$joint$theta_ci_lo["alpha"]
-    alpha_hi <- fit$joint$theta_ci_hi["alpha"]
+    alpha_lo <- fit$joint$theta_ci_lo["b1.alpha"]
+    alpha_hi <- fit$joint$theta_ci_hi["b1.alpha"]
     alpha_lo <= truth_alpha && truth_alpha <= alpha_hi
   }, logical(1))
 
@@ -189,13 +189,13 @@ test_that("refinement leaves the copy axis's upper CI edge at its base geometry"
     expect_equal(alpha_nodes_of(fit_fix), alpha_pin_for_test)
     expect_gt(alpha_node_weight(fit_fix, max(alpha_pin_for_test)), 0.10)
 
-    hi_fixed[r] <- fit_fix$joint$theta_ci_hi["alpha"]
-    hi_adapt[r] <- fit_ad$joint$theta_ci_hi["alpha"]
+    hi_fixed[r] <- fit_fix$joint$theta_ci_hi["b1.alpha"]
+    hi_adapt[r] <- fit_ad$joint$theta_ci_hi["b1.alpha"]
 
-    cover_fixed[r] <- fit_fix$joint$theta_ci_lo["alpha"] <= truth_alpha &&
-      truth_alpha <= fit_fix$joint$theta_ci_hi["alpha"]
-    cover_adapt[r] <- fit_ad$joint$theta_ci_lo["alpha"] <= truth_alpha &&
-      truth_alpha <= fit_ad$joint$theta_ci_hi["alpha"]
+    cover_fixed[r] <- fit_fix$joint$theta_ci_lo["b1.alpha"] <= truth_alpha &&
+      truth_alpha <= fit_fix$joint$theta_ci_hi["b1.alpha"]
+    cover_adapt[r] <- fit_ad$joint$theta_ci_lo["b1.alpha"] <= truth_alpha &&
+      truth_alpha <= fit_ad$joint$theta_ci_hi["b1.alpha"]
   }
 
   # BOTH upper edges are axis geometry. A node represents the cell around it,
@@ -255,13 +255,13 @@ test_that("adaptive refinement is a no-op on the copy axis when the integrand ha
   # consistency pass -- a separate mechanism, reported separately -- does place
   # cells on the copy axis here. Neither is the boundary trigger this test is
   # about, so assert on the triggered-axes list rather than on the node set.
-  expect_false("alpha" %in% adaptive_axes_of(fit))
+  expect_false("b1.alpha" %in% adaptive_axes_of(fit))
 
   # The alpha posterior genuinely concentrates at the truth rather than
   # spreading over the axis, which spans to 1.5. Measured: CI [0, 0.449],
   # median 0. A Wald z-score over-rejects here for the same reason as above.
-  expect_lt(fit$joint$theta_ci_lo["alpha"], 0.05)
-  expect_lt(fit$joint$theta_ci_hi["alpha"], 0.60)
+  expect_lt(fit$joint$theta_ci_lo["b1.alpha"], 0.05)
+  expect_lt(fit$joint$theta_ci_hi["b1.alpha"], 0.60)
 })
 
 test_that("outer-grid pruning keeps the mode and leaves estimates unchanged", {
@@ -321,7 +321,7 @@ test_that("outer-grid pruning keeps the mode and leaves estimates unchanged", {
   # between neighbours accordingly (measured: copy-axis node 1.198 dense
   # against 0.850 pruned, on a posterior whose copy-scale mean is 1.022 in
   # both).
-  for (nm in c("sigma", "rho", "alpha"))
+  for (nm in c("b1.sigma", "b1.rho", "b1.alpha"))
     expect_equal(unname(f_on$joint$theta_mean[nm]),
                  unname(f_off$joint$theta_mean[nm]), tolerance = 0.05)
 
@@ -353,6 +353,6 @@ test_that("cover() reaches the consistency pass, and holds a declared axis when 
 
   # Off, the fit integrates the axes it was handed and no others.
   expect_equal(alpha_nodes_of(off), alpha_pin_for_test)
-  expect_equal(sort(unique(as.numeric(off$joint$theta_grid[, "sigma"]))),
+  expect_equal(sort(unique(as.numeric(off$joint$theta_grid[, "b1.sigma"]))),
                c(0.3, 0.6, 0.9))
 })

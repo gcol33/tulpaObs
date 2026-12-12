@@ -347,7 +347,10 @@
   if (!is.matrix(tg)) tg <- matrix(tg, ncol = 1L,
                                    dimnames = list(NULL, state_fit$theta_names))
   tg_names <- colnames(tg)
-  modes <- state_fit$modes
+  on    <- .tobs_mass_cells(w)
+  w     <- w[on]
+  tg    <- tg[on, , drop = FALSE]
+  modes <- state_fit$modes[on, , drop = FALSE]
   p_occ <- ncol(model$X_processes[[1]])
 
   # 0-based latent offset of each block's field slice in the mode tail. The

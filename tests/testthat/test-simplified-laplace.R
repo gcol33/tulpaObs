@@ -137,7 +137,7 @@ test_that("tulpa::sn_match returns NULL (with warning) above the SN ceiling", {
   expect_warning(res2 <- tulpa::sn_match(0, 1, -0.999), "exceeds skew-normal ceiling")
   expect_null(res2)
   # NaN gamma is a programmer bug upstream — sn_match errors rather than no-ops.
-  expect_error(tulpa::sn_match(0, 1, NaN), "finite numeric")
+  expect_error(tulpa::sn_match(0, 1, NaN), "single finite number")
 })
 
 test_that("FD gamma matches analytical gamma on a controlled single-season occu", {

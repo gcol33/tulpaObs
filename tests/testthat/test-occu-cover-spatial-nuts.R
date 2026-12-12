@@ -1227,14 +1227,14 @@ test_that("occu_cover spatial NUTS bounds are the engine's own declared support"
   tg  <- warm$joint_fit$theta_grid
   # `bnd` names a hyper of the sampled block; `sup` names the grid axis it was
   # read off.
-  pairs <- list(c("sigma", "sigma"), c("alpha", "alpha"), c("rho", "rho_car"))
+  pairs <- list(c("sigma", "b1.sigma"), c("alpha", "b1.alpha"), c("rho", "b1.rho_car"))
   seen  <- 0L
   for (pr in pairs) {
     a <- pr[1L]; nm <- pr[2L]
     if (is.null(bnd[[a]]) || is.null(sup[[nm]])) next
     seen <- seen + 1L
     v <- as.numeric(tg[, nm]); v <- v[is.finite(v)]
-    if (nm %in% c("sigma", "alpha")) v <- v[v > 0]
+    if (a %in% c("sigma", "alpha")) v <- v[v > 0]
     if (identical(a, "alpha") && sup[[nm]][1L] <= 0) {
       # The copy continuum's floor cell reaches its atom at 0, which the log
       # coordinate cannot sample: the lower end is the lowest positive node's
@@ -1255,7 +1255,8 @@ test_that("occu_cover spatial NUTS bounds are the engine's own declared support"
 
   # The same helper the engine weights its cells with produces those spans, so
   # a fit written before the support was recorded reads the same interval.
-  specs <- tulpa::tulpa_joint_axis_specs_from_grid(tg)
+  specs <- tulpa::tulpa_joint_axis_specs_from_grid(
+    tg, axis_support = warm$joint_fit$log_hyperprior_support)
   for (sp in specs) {
     r <- tulpa:::.hyper_axis_support(tg[, sp$name], sp)
     if (is.null(r) || is.null(sup[[sp$name]])) next
