@@ -2,6 +2,9 @@
 
 ## development version
 
+* `sbc()` preserves the copy amplitude requested by `share(spatial())`
+  when it refits an `occu_cover()` model. A fixed positive amplitude loads
+  the field onto the cover arm and has no calibration rank of its own.
 * Spatial distance, removal and other areal-BFGS fits warm-started from a
   two-process Laplace fit no longer stop with "Named inner_fit coefficients
   must match across cells and covariance axes": the start vector carried

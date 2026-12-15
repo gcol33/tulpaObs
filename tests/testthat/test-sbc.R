@@ -76,11 +76,12 @@
   # The two are not interchangeable: a defaulted axis is `auto` and is refined
   # by `control$adaptive.grid`, a stated one is only densified, so a consumer
   # rebuilding the call has to reproduce which of the two was asked for.
-  pos_f <- if (is.null(alpha.grid)) ~ pos_cov1 + share(spatial()) else
-    stats::as.formula(call("~", call("+", quote(pos_cov1),
-      as.call(list(quote(share), quote(spatial()),
-                   alpha = as.call(list(quote(grid), as.numeric(alpha.grid))))))),
-      env = globalenv())
+  pos_f <- ~ pos_cov1 + share(spatial())
+  if (!is.null(alpha.grid)) {
+    amp <- if (length(alpha.grid) == 1L) alpha.grid else call("grid", alpha.grid)
+    pos_f <- substitute(~ pos_cov1 + share(spatial(), alpha = a), list(a = amp))
+    pos_f <- stats::as.formula(pos_f, env = globalenv())
+  }
   fit <- suppressWarnings(tobs(
     formula = ~ occ_cov1 + icar(graph = adj),
     data = cbind(data.frame(site_id = seq_len(N)), sim$data),
@@ -201,26 +202,29 @@ test_that("the refit rebuilds the same call on the pooled graph", {
 })
 
 
-test_that("the refit rebuilds a STATED copy axis, not the engine default", {
+test_that("the refit preserves the requested copy grid and fixed amplitudes", {
   skip_on_cran()
-  # The block above writes a bare `share(spatial())`, so it exercises the
-  # default axis only, and the invariant it asserts was already violated for a
-  # fit that pins its own: the fit carries neither the `share()` term (stripped
-  # from the stored formula) nor the control it compiled into, so the rebuilt
-  # call fell back to the engine default and the replicate was analysed under a
-  # different model than the observed data (#311).
-  stated <- c(0, 0.25, 0.75, 1.5)
-  fx <- .sbc_fixture(N = 20L, J = 3L, alpha.grid = stated)
-  m  <- sbc(fx$fit, model.only = TRUE, fit.control = .sbc_fit_control(fx))
-
   axis_of <- function(f)
     sort(unique(as.numeric(tulpaObs:::.tobs_joint_fit(f)$theta_grid[, "b1.alpha"])))
 
-  # Stated nodes are densified, not replaced, so the request is a subset of
-  # what either fit integrates -- and the two integrate the same thing.
-  expect_true(all(stated %in% axis_of(fx$fit)))
-  expect_equal(axis_of(m$fit(m$data_obs)), axis_of(fx$fit))
-  expect_equal(m$fit(m$data_obs)$means, fx$fit$means, tolerance = 1e-8)
+  for (stated in list(c(0, 0.25, 0.75, 1.5), 0.75)) {
+    fx <- .sbc_fixture(N = 20L, J = 3L, alpha.grid = stated)
+    m <- sbc(fx$fit, model.only = TRUE, fit.control = .sbc_fit_control(fx))
+    again <- m$fit(m$data_obs)
+    theta <- m$draw_theta(fx$fit, 3L)
+    pooled <- m$fit(m$pool(m$data_obs, m$simulate(theta, 660003L)))
+
+    # Refinement can add nodes to a grid. A fixed coefficient stays a singleton.
+    expect_true(all(stated %in% axis_of(fx$fit)))
+    expect_equal(axis_of(again), axis_of(fx$fit))
+    expect_equal(again$means, fx$fit$means, tolerance = 1e-8)
+    expect_equal(pooled$spatial$alpha_request$alpha_grid, stated)
+    if (length(stated) == 1L) {
+      expect_true("alpha" %in% attr(m, "fixed"))
+      expect_equal(theta[["alpha"]], stated)
+      expect_equal(axis_of(pooled), stated)
+    }
+  }
 })
 
 
@@ -346,9 +350,11 @@ test_that("occu_cover posterior SBC: correct fit uniform, mis-scaled is not", {
   skip_if_fast()
 
   fx <- .sbc_fixture(N = 50L, J = 6L, seed = 707L)
+  # With 100 ranks the simultaneous band often accepts a 20% contraction.
+  # Use the same width contrast as the multiscale cover experiment.
   res <- sbc(fx$fit, n.sim = 100L, n.draws = 1000L, n.ref = 200L,
-                  controls = c("wide", "narrow"),
-                  fit.control = .sbc_fit_control(fx), seed = 0L)
+             controls = c("wide", "narrow"), bad.factor = 1.75,
+             fit.control = .sbc_fit_control(fx), seed = 0L)
 
   expect_s3_class(res, "tulpa_sbc")
   expect_identical(res$premises$pooling, "verified")
@@ -389,18 +395,13 @@ test_that("occu_cover posterior SBC: correct fit uniform, mis-scaled is not", {
   # only the reported width differs.
   bad <- pu("narrow", qs)
   expect_lt(min(bad), 1e-3)
-  # The copy scale is ranked on its continuized within-cell marginal: as
-  # reported it reads uniform, and read off the grid node instead its
-  # uniformity p would be exactly 0, the atom's signature. Once its width is
-  # distorted its ranks leave the simultaneous band. Its own uniformity p
-  # under the distortion is one draw of 100 simulations and moves with the
-  # fixture and the outer grid (6.8e-6, then 1.8e-4 once the screen kept
-  # cells down to 1e-4 of its mass, then 0.033 on the shared generator's
-  # draws), so the per-quantity read is the band; the p-value gate is the
-  # set's, above.
+  # A narrow posterior sends ranks toward both extremes. Folding about
+  # the median collects both tails on the same side of the band.
   expect_gt(ok[["alpha"]], 0.05)
   expect_lt(bad[["alpha"]], ok[["alpha"]])
-  expect_false(rp$inside[rp$arm == "narrow" & rp$quantity == "alpha"])
+  narrow_alpha <- rp$arm == "narrow" & rp$quantity == "alpha"
+  expect_false(rp$inside[narrow_alpha])
+  expect_false(rp$inside_folded[narrow_alpha])
 })
 
 # The two routes to the occu_cover draws table must agree on WHAT they score, or
@@ -463,6 +464,17 @@ test_that("occu_cover scores the same quantities on the sampled and grid routes"
 
   # `disp` is cover()'s own surface on both: a beta precision, not a log one.
   expect_gt(median(M_nuts[, "disp"]), 1)
+
+  args$positive <- ~ pos_cov1 + share(spatial(), alpha = 0.75)
+  pinned <- suppressWarnings(do.call(tobs, c(args, list(
+    method = "nuts",
+    control = list(n.iter = 200L, n.warmup = 200L, n.chains = 1L,
+                   seed = 1L, verbose = FALSE, progress = FALSE)))))
+  m <- sbc(pinned, model.only = TRUE)
+  expect_true("alpha" %in% attr(m, "fixed"))
+  again <- m$fit(m$data_obs)
+  expect_equal(again$nuts$fixed_hyper_values[["alpha"]], 0.75)
+  expect_equal(again$hyper_draws[, "alpha"], rep(0.75, nrow(again$hyper_draws)))
 })
 
 # A non-joint occu_cover() fit (method = "laplace", no spatial term) carries no

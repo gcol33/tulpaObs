@@ -232,6 +232,7 @@
        det        = .tobs_sbc_recombine(fm$det, fm$det_visit),
        pos        = .tobs_sbc_recombine(fm$pos, fm$pos_visit),
        has_field  = !is.null(spatial),
+       alpha_request = spatial[["alpha_request"]],
        site_cell  = m$site_cell %||% seq_len(m$n_sites))
 }
 
@@ -255,28 +256,12 @@
 # The copy amplitude the observed fit ASKED for, written back as the `share()`
 # argument that asks for it again.
 #
-# The stored formula does not carry the `share()` term (it is stripped when the
-# structured terms are resolved) and the fit does not carry the control the
-# formula compiled into, so a rebuilt call reverts to the engine's default axis
-# and quietly analyses the replicate under a different model than the observed
-# data -- the invariant `test-sbc.R`'s "rebuilds the same call" asserts, and
-# already violated for a fit that pins its axis. `.occu_cover_jc_postprocess()`
-# records the request for exactly this.
-#
-# The REQUEST, never the realised axis. `control$adaptive.grid` refines a
-# defaulted (`auto`) axis against the data and only densifies a stated one, so
-# handing back the nodes a fit realised asks for something different from what
-# it asked for, and the rebuilt call stops reproducing it.
-.tobs_sbc_copy_arg <- function(spec) {
-  req <- spec$alpha_request
-  if (is.null(req)) return(NULL)
-  # A DEFAULTED axis arrives here as nodes too, carrying the `auto` mark, and
-  # writing those back would state them -- turning a defaulted axis into a
-  # stated one, which is the same category error as handing back a realised
-  # one. A bare `share(spatial())` is what asks for the default, so that is
-  # what a defaulted axis rebuilds as.
+# The requested support precedes adaptive refinement. The auto mark denotes
+# a bare share(), and a scalar coefficient holds the amplitude constant.
+.tobs_sbc_copy_arg <- function(req) {
   if (!is.null(req$alpha_grid)) {
     if (isTRUE(tulpa::is_auto_grid(req$alpha_grid))) return(NULL)
+    if (length(req$alpha_grid) == 1L) return(as.numeric(req$alpha_grid))
     return(as.call(list(quote(grid), as.numeric(req$alpha_grid))))
   }
   if (!is.null(req$alpha_n))
@@ -294,18 +279,19 @@
   # read by exact key: `alpha.grid` is a strict prefix of `alpha.grid.trend`, so
   # a `$` read matches the trend key alone and returns NULL when both are set.
   ctl <- spec$control
-  if (!isTRUE(spec$has_copy) || !is.null(ctl[["alpha.grid"]]) ||
+  # A fixed positive amplitude still copies the field even though its
+  # posterior has no spread and therefore contributes no calibration rank.
+  req <- spec$alpha_request
+  if (is.null(req) || .tobs_alpha_axis_decoupled(req) ||
+      !is.null(ctl[["alpha.grid"]]) ||
       !is.null(ctl[["alpha.grid.trend"]])) {
     return(spec$pos)
   }
-  lab <- attr(stats::terms(spec$pos), "term.labels")
-  amp <- .tobs_sbc_copy_arg(spec)
+  amp <- .tobs_sbc_copy_arg(req)
   cp  <- if (is.null(amp)) quote(share(spatial())) else
     as.call(list(quote(share), quote(spatial()), alpha = amp))
-  rhs <- Reduce(function(a, b) call("+", a, b),
-                c(lapply(lab, str2lang), list(cp)))
-  f <- stats::as.formula(call("~", rhs))
-  environment(f) <- globalenv()
+  f <- spec$pos
+  f[[2L]] <- call("+", f[[2L]], cp)
   f
 }
 
@@ -2179,11 +2165,6 @@
   probe <- reg$draws(object, .TOBS_SBC_PROBE_DRAWS)
   scored <- .tobs_sbc_scored(probe)
   fixed <- setdiff(colnames(probe), scored)
-  # Whether the shared field is copied onto the cover arm is read off the fit's
-  # own draws: the copy is what gives `alpha` a posterior at all, and without it
-  # the cover arm never sees the field.
-  spec$has_copy <- "alpha" %in% scored
-  spec$alpha_request <- object$spatial$alpha_request
   .tobs_sbc_check_fixed_dispersion(object, fixed)
 
   structure(list(

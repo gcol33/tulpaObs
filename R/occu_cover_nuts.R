@@ -961,7 +961,7 @@
   list(beta_psi = beta_psi, beta_p = beta_p, beta_pos = beta_pos,
        log_disp = log(sigma_pos_init), field = b1$field, type = type,
        sigma = b1$sigma, rho = b1$rho, alpha = b1$alpha,
-       alpha_upper = b1$alpha_upper,
+       alpha_upper = b1$alpha_upper, alpha_request = alpha_axis,
        blocks = blocks, joint_fit = fit)
 }
 
@@ -1602,6 +1602,7 @@
     process_info = pin,
     model        = model,
     spatial      = list(type = spatial$type, graph = adj,
+                        alpha_request = warm$alpha_request,
                         sigma_mean = hyper_mean[["sigma"]],
                         sigma_sd = hyper_sd[["sigma"]],
                         # NULL when the field is not copied onto the cover arm:
