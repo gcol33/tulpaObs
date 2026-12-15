@@ -2,6 +2,11 @@
 
 ## development version
 
+* Spatial distance, removal and other areal-BFGS fits warm-started from a
+  two-process Laplace fit no longer stop with "Named inner_fit coefficients
+  must match across cells and covariance axes": the start vector carried
+  `(Intercept)` twice. The fixed parameters are now passed by position.
+
 * Joint nested-Laplace fits read tulpa's block-prefixed grid axes (`b1.sigma`,
   `b1.tau`, `b1.rho`) when the model has one spatial block. `occu_cover()` had
   stopped with `subscript out of bounds`. The simplified-Laplace correction of

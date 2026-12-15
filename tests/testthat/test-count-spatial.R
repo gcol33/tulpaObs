@@ -337,7 +337,7 @@ test_that("areal count recovers a slope under a continuous NNGP gp() field", {
   # Slope recovers under the field-integrated marginal.
   expect_lt(abs(unname(coef(fit))[2] - 0.6), 0.15)
   # The GP hyperparameter posterior (marginal variance + range) is surfaced.
-  expect_true(all(c("sigma2", "phi_gp") %in% fit$gp_hyper$theta_names))
+  expect_true(all(c("b1.sigma2", "b1.phi_gp") %in% fit$gp_hyper$theta_names))
   expect_true(all(is.finite(fit$gp_hyper$median)))
   # A mean the posterior does not have (the range under its PC prior) carries
   # the engine's reason.

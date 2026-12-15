@@ -509,6 +509,9 @@
                                  max_iter = 300L, tol = 1e-8, label = "areal-bfgs",
                                  integration = c("auto", "ccd", "grid")) {
   integration <- match.arg(integration)
+  # The fixed parameters are addressed by position; a warm start's names
+  # (two processes' "(Intercept)") would label the cell modes ambiguously.
+  theta0_fix <- unname(as.numeric(theta0_fix))
 
   blocks <- if (!is.null(field$n_field)) list(field) else field
   n_blk  <- length(blocks)
