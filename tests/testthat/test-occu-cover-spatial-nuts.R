@@ -625,10 +625,9 @@ test_that("occu_cover spatial NUTS recovers betas, field, coverage (lognormal)",
   skip_on_cran()
   skip_if_fast()
 
-  # The fixture simulates a field coupled onto the cover arm (alpha = 1), so the
-  # fitted model declares the copy; a bare areal term is an occurrence-only field
-  # (#217) and would be fitting a different model than the one simulated.
-  n_seeds <- 5L
+  # The occupancy slope is informed by 64 sites per dataset. Average over
+  # independent datasets, each with the simulated field shared across arms.
+  n_seeds <- 20L
   side <- 8L; J <- 5L
   est <- se <- matrix(NA_real_, n_seeds, 7L)
   fcor <- div <- rhat <- rep(NA_real_, n_seeds)
@@ -636,40 +635,33 @@ test_that("occu_cover spatial NUTS recovers betas, field, coverage (lognormal)",
   for (s in seq_len(n_seeds)) {
     inp <- .ocsn_inputs(side = side, J = J, seed = 2000L + s, positive = "lognormal")
     truth <- inp$truth
-    nut <- tryCatch(.ocsn_fit_coupled(inp, "nuts",
-                    control = list(verbose = FALSE, n.iter = 1200L,
-                                   n.warmup = 800L, n.chains = 2L, seed = 1L)),
-                    error = function(e) NULL)
-    if (is.null(nut)) next
+    nut <- .ocsn_fit_coupled(inp, "nuts",
+             control = list(verbose = FALSE, n.iter = 1200L,
+                            n.warmup = 800L, n.chains = 2L, seed = 1L))
     est[s, ]  <- as.numeric(nut$means)
     se[s, ]   <- as.numeric(nut$sds)
     fcor[s]   <- abs(stats::cor(nut$spatial_field, inp$sim$truth$f))
     div[s]    <- nut$nuts$divergent_total
     rhat[s]   <- max(nut$nuts$rhat, na.rm = TRUE)
   }
-  ok <- stats::complete.cases(est)
-  expect_gte(mean(ok), 0.75)
+  expect_true(all(is.finite(est)))
 
   # 0 (or near-0) divergences and converged chains.
-  expect_lte(max(div[ok]), 5L)
-  expect_lt(max(rhat[ok]), 1.1)
+  expect_lte(max(div), 5L)
+  expect_lt(max(rhat), 1.1)
 
   # Field-shape recovery (the nested-Laplace gate; proper-CAR fit of an ICAR-
   # simulated field recovers the field shape).
-  expect_gt(mean(fcor[ok]), 0.7)
+  expect_gt(mean(fcor), 0.7)
 
   # Coefficient recovery: the six regression coefficients + log_sigma_pos.
-  bias <- abs(colMeans(est[ok, , drop = FALSE]) - truth)
+  bias <- abs(colMeans(est) - truth)
   expect_true(all(bias[1:6] < 0.30))
   expect_lt(bias[7], 0.15)
 
   # 95% Wald coverage on the slope coefficients (psi / p / cover slopes).
-  cover <- abs(est[ok, c(2, 4, 6), drop = FALSE] -
-               matrix(truth[c(2, 4, 6)], sum(ok), 3, byrow = TRUE)) <
-           1.96 * se[ok, c(2, 4, 6), drop = FALSE]
-  # Coverage measured 1.0 (all cells, 5 seeds 2001-2005). The gate sits below
-  # the measurement so a real regression still trips without riding this
-  # estimand's own Monte Carlo noise.
+  slopes <- c(2L, 4L, 6L)
+  cover <- abs(sweep(est[, slopes], 2L, truth[slopes])) < 1.96 * se[, slopes]
   expect_gte(mean(cover), 0.75)
 })
 
