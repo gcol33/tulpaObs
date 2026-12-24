@@ -407,6 +407,27 @@
   list(fe = parsed$fe, terms = .tobs_resolve_terms(parsed$terms))
 }
 
+# The site-level fixed-effect design of one arm: model.matrix() of the arm's
+# fixed-effect formula over `data`, one row per row of `data`. model.matrix()
+# drops a row holding a missing covariate, and every binder indexes the design
+# by site, so a design shorter than `data` is refused here with the covariates
+# that carry the missing values.
+.tobs_site_design <- function(fe_formula, data, arm) {
+  X <- stats::model.matrix(fe_formula, data)
+  if (is.data.frame(data) && nrow(X) != nrow(data)) {
+    vars <- intersect(all.vars(fe_formula), names(data))
+    bad  <- vars[vapply(vars, function(v) anyNA(data[[v]]), logical(1))]
+    stop(sprintf(paste0(
+      "%s formula: %d of %d rows of `data` have a missing value in %s. A ",
+      "site-level covariate must be observed at every site; drop those sites ",
+      "from `data` and `y`, or impute the covariate."),
+      arm, nrow(data) - nrow(X), nrow(data),
+      if (length(bad)) paste(sQuote(bad, FALSE), collapse = ", ")
+      else "a covariate"), call. = FALSE)
+  }
+  X
+}
+
 # Split a visit-level formula into its fixed-effect part and the random effects
 # it carries over visit rows. Bars and re() calls are evaluated against the
 # per-visit frame, so each term's `group_idx` (and a slope's covariate) has one

@@ -72,8 +72,8 @@
   max_visits <- ncol(y_int)
   bind       <- .tobs_bind_formulas(list(lambda = abund_formula, p = det_formula),
                                     data)
-  X_lambda   <- model.matrix(bind$fe$lambda, data)
-  X_det_site <- model.matrix(bind$fe$p, data)
+  X_lambda   <- .tobs_site_design(bind$fe$lambda, data, "abundance")
+  X_det_site <- .tobs_site_design(bind$fe$p, data, arm)
   X_det_visit <- .tobs_build_visit_X(det_visit_formula, det_visit_data,
                                      n_sites, max_visits, arm = arm)
   lf <- .tobs_count_longform(y_int, X_det_site, X_det_visit)

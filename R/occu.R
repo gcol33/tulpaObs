@@ -83,6 +83,28 @@
 # Per-model-type builders
 # ============================================================================
 
+# A detection history holds 0 (surveyed, not detected), 1 (detected) and NA
+# (not surveyed); -1 is read as NA, the code the likelihoods carry for an
+# unsurveyed visit. The binders store it as integer, so any other value would
+# be truncated or passed to the likelihood as a detection state it has no
+# meaning for.
+.tobs_check_detection_values <- function(y) {
+  v <- unlist(y, use.names = FALSE)
+  v <- v[!is.na(v)]
+  if (!is.numeric(v) && !is.logical(v)) {
+    stop("y must be a numeric detection history of 0 / 1 (NA for a visit not ",
+         "surveyed); got ", class(v)[1L], ".", call. = FALSE)
+  }
+  bad <- unique(v[!(v %in% c(0, 1, -1))])
+  if (length(bad)) {
+    stop("y must be a detection history of 0 / 1 (NA for a visit not ",
+         "surveyed); found ",
+         paste(utils::head(format(sort(bad)), 5L), collapse = ", "),
+         if (length(bad) > 5L) ", ..." else "", ".", call. = FALSE)
+  }
+  invisible(NULL)
+}
+
 .tobs_build_single <- function(occ_formula, det_formula, data, y,
                                det_visit_formula = NULL, det_visit_data = NULL) {
   if (!is.matrix(y)) {
@@ -91,8 +113,8 @@
   .tobs_check_site_count(nrow(y), nrow(data), "rows")
 
   bind  <- .tobs_bind_formulas(list(psi = occ_formula, p = det_formula), data)
-  X_occ <- model.matrix(bind$fe$psi, data)
-  X_det <- model.matrix(bind$fe$p, data)
+  X_occ <- .tobs_site_design(bind$fe$psi, data, "occupancy")
+  X_det <- .tobs_site_design(bind$fe$p, data, "detection")
 
   visit <- .tobs_parse_visit_formula(det_visit_formula, det_visit_data,
                                      process = 2L, proc_name = "p",
@@ -100,6 +122,7 @@
   X_det_visit <- .tobs_build_visit_X(visit$formula, det_visit_data,
                                      nrow(y), ncol(y), arm = "detection")
 
+  .tobs_check_detection_values(y)
   y_int <- matrix(as.integer(y), nrow = nrow(y), ncol = ncol(y))
   y_int[is.na(y_int)] <- -1L
 
@@ -130,6 +153,7 @@
   if (is.null(col_formula)) col_formula <- ~ 1
   if (is.null(ext_formula)) ext_formula <- ~ 1
 
+  .tobs_check_detection_values(y)
   if (is.list(y) && !is.array(y)) {
     n_seasons <- length(y)
     n_sites <- nrow(y[[1]])
@@ -154,7 +178,7 @@
   bind  <- .tobs_bind_formulas(
     list(psi1 = occ_formula, p = det_formula,
          gamma = col_formula, epsilon = ext_formula), data)
-  X_occ <- model.matrix(bind$fe$psi1, data)
+  X_occ <- .tobs_site_design(bind$fe$psi1, data, "occupancy")
   # Detection may vary by primary season: a covariate supplied as a [n_sites x T]
   # matrix column of `data` drives per-season detection, unrolled long-form over
   # (site, season); a plain per-site covariate keeps the site-level design
@@ -440,7 +464,7 @@
     else list(psi = occ_formula),
     data)
   .tobs_validate_integrated_terms(bind$terms)
-  X_occ <- model.matrix(bind$fe$psi, data)
+  X_occ <- .tobs_site_design(bind$fe$psi, data, "occupancy")
 
   for (s in seq_len(n_sources)) {
     if (!is.matrix(y[[s]])) stop(sprintf("y[[%d]] must be a matrix", s))
@@ -456,6 +480,7 @@
 
   for (s in seq_len(n_sources)) {
     ys <- y[[s]]
+    .tobs_check_detection_values(ys)
 
     y_int <- matrix(as.integer(ys), nrow = nrow(ys), ncol = ncol(ys))
     y_int[is.na(y_int)] <- -1L
@@ -566,7 +591,7 @@
   # For a count response NA is genuinely missing (0 is a real count), so it is
   # dropped rather than coerced.
   bind  <- .tobs_bind_formulas(list(psi = occ_formula), data)
-  X_occ <- model.matrix(bind$fe$psi, data)
+  X_occ <- .tobs_site_design(bind$fe$psi, data, "count()")
   keep  <- !is.na(y)
   if (is_binom) keep <- keep & !is.na(n_trials)
   if (!all(keep)) {
