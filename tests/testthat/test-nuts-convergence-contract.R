@@ -46,7 +46,7 @@
   },
   int_occu = function() {
     sim <- simulate_int_occu(N.total = 150, n.data = 1L, J = 4L,
-                             beta.occ = c(0, 0.4), beta.det = list(c(0, -0.3)),
+                             beta.occ = c(0, 0.4), beta.det = list(0),
                              seed = 6)
     tobs(~ x, data = sim$data, family = int_occu(), detection = ~ 1, y = sim$y,
          method = "nuts", control = .nconv_ctl())

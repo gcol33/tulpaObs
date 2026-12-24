@@ -196,7 +196,7 @@ test_that("int_occu NUTS occupancy 95% CIs cover at the nominal rate", {
   covered <- logical(0)
   for (s in seq_len(20L)) {
     sim <- simulate_int_occu(N.total = 300, n.data = 1L, J = 5L,
-                             beta.occ = c(0, 0.4), beta.det = list(c(0, -0.3)),
+                             beta.occ = c(0, 0.4), beta.det = list(0),
                              seed = 30L + s)
     fit <- tryCatch(tobs(~ x, data = sim$data, family = int_occu(), detection = ~ 1,
                     y = sim$y, method = "nuts",

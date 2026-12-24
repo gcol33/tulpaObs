@@ -1174,10 +1174,16 @@ simulate_dyn_occu <- function(N = 100, J = 4, n.seasons = 5,
 #' @param J Vector of visits per source (default c(4, 3)).
 #' @param n.shared Number of sites shared across sources (default 20).
 #' @param beta.occ Occupancy coefficients (default c(0.5, 0.3)).
-#' @param beta.det List of detection coefficient vectors per source.
+#' @param beta.det List of detection coefficient vectors, one per source: an
+#'   intercept, then one slope per site-level detection covariate. The
+#'   covariates are drawn standard normal and returned in `data` as `det_cov1`,
+#'   `det_cov2`, ...; a source with fewer slopes reads the first of them, and a
+#'   list of intercepts alone simulates constant detection within each source.
 #' @param seed Random seed.
 #' @return A list with `y` (list of matrices, each row named by the site of
-#'   `data` it measures), `data`, `site_maps`, and `truth`.
+#'   `data` it measures), `data` (the occupancy covariate `x` and the detection
+#'   covariates), `site_maps`, and `truth`, whose `p` holds each source's
+#'   detection probability at every site.
 #' @examples
 #' sim <- simulate_int_occu(N.total = 60, n.shared = 10, seed = 1)
 #' lapply(sim$y, dim)
@@ -1189,13 +1195,21 @@ simulate_int_occu <- function(N.total = 150, n.data = 2, J = c(4, 3),
                       seed = NULL) {
   if (!is.null(seed)) set.seed(seed)
   if (length(J) != n.data) J <- rep(J[1], n.data)
-  if (length(beta.det) != n.data) {
-    stop("beta_det must be a list of length n_data")
+  if (!is.list(beta.det) || length(beta.det) != n.data) {
+    stop("`beta.det` must be a list with one coefficient vector per source ",
+         "(`n.data` = ", n.data, ").", call. = FALSE)
   }
 
   data <- data.frame(x = rnorm(N.total))
   X_occ <- model.matrix(~ x, data)
   psi <- plogis(as.vector(X_occ %*% beta.occ))
+
+  n_det_covs <- lengths(beta.det) - 1L
+  det_covs <- .sim_normal_covs(N.total, max(n_det_covs), "det_cov")
+  p_det <- lapply(seq_len(n.data), function(s) {
+    plogis(as.vector(.sim_design(det_covs, n_det_covs[s]) %*% beta.det[[s]]))
+  })
+  data <- cbind(data, det_covs)
 
   # Assign sites to sources
   shared <- seq_len(n.shared)
@@ -1218,8 +1232,7 @@ simulate_int_occu <- function(N.total = 150, n.data = 2, J = c(4, 3),
   y_list <- .tobs_gen_integrated(
     list(n_sites = N.total, n_sources = n.data, y_sources = y_tmpl,
          site_maps = lapply(site_maps, function(m) m - 1L)),
-    list(psi = psi, p = lapply(seq_len(n.data), function(s)
-      rep(plogis(beta.det[[s]][1]), N.total))))
+    list(psi = psi, p = p_det))
   z <- attr(y_list, "latent")
   y_list <- .tobs_gen_strip(y_list)
 
@@ -1227,7 +1240,8 @@ simulate_int_occu <- function(N.total = 150, n.data = 2, J = c(4, 3),
     y = y_list,
     data = data,
     site_maps = site_maps,
-    truth = list(beta_occ = beta.occ, beta_det = beta.det, psi = psi, z = z)
+    truth = list(beta_occ = beta.occ, beta_det = beta.det, psi = psi,
+                 p = p_det, z = z)
   )
 }
 

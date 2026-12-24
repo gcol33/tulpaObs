@@ -127,3 +127,36 @@ test_that("a keyed compact source fits the NA-padded full source (#241)", {
                tolerance = 1e-4)
   expect_equal(unname(fit_keyed$sds), unname(fit_padded$sds), tolerance = 1e-4)
 })
+
+test_that("simulate_int_occu() applies the detection slopes it is given", {
+  b <- list(c(0.2, -1.5), c(-0.1, 0.3, 2))
+  sim <- simulate_int_occu(N.total = 3000, n.data = 2, J = c(4, 3),
+                           n.shared = 1000, beta.occ = c(0.5, 0.3),
+                           beta.det = b, seed = 1)
+  expect_named(sim$data, c("x", "det_cov1", "det_cov2"))
+  expect_equal(sim$truth$p[[1L]],
+               stats::plogis(0.2 - 1.5 * sim$data$det_cov1))
+  expect_equal(sim$truth$p[[2L]],
+               stats::plogis(-0.1 + 0.3 * sim$data$det_cov1 +
+                               2 * sim$data$det_cov2))
+
+  # At the occupied sites each source is a binomial sample of its own p, so a
+  # logistic regression on the true state returns the coefficients.
+  for (s in 1:2) {
+    site <- sim$site_maps[[s]]
+    occ  <- sim$truth$z[site] == 1L
+    k    <- rowSums(sim$y[[s]])[occ]
+    d    <- sim$data[site[occ], ]
+    fml  <- if (s == 1L) cbind(k, ncol(sim$y[[s]]) - k) ~ det_cov1 else
+      cbind(k, ncol(sim$y[[s]]) - k) ~ det_cov1 + det_cov2
+    g <- summary(stats::glm(fml, stats::binomial(), d))$coefficients
+    expect_true(all(abs(g[, 1L] - b[[s]]) < 4 * g[, 2L]))
+  }
+
+  # Intercepts alone: constant detection and no detection covariate.
+  flat <- simulate_int_occu(N.total = 30, n.shared = 6,
+                            beta.det = list(0, 1), seed = 1)
+  expect_named(flat$data, "x")
+  expect_equal(flat$truth$p[[2L]], rep(stats::plogis(1), 30))
+  expect_error(simulate_int_occu(beta.det = c(0, 1)), "must be a list")
+})

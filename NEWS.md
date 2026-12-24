@@ -37,6 +37,12 @@
   only on the rows it is fitted to, so a value missing where the plot is
   absent is still accepted; `simulate()` on such a fit, which draws a cover at
   every row, had recycled a design with too few rows and now stops.
+* `simulate_int_occu()` applies the detection slopes in `beta.det`. It had used
+  each source's intercept alone while `truth$beta_det` reported the slopes.
+  The site-level detection covariates are returned in `data` as `det_cov1`,
+  `det_cov2`, ..., and `truth$p` holds each source's detection probability. A
+  list of intercepts, `beta.det = list(0.5, 0.7)`, simulates constant
+  detection.
 * `update()` on a fit stops on an unnamed argument. `update(fit, ~ 1)` had
   refitted the model unchanged.
 * `sbc()` preserves the copy amplitude requested by `share(spatial())`

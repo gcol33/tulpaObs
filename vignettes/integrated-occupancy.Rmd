@@ -138,7 +138,7 @@ si <- simulate_int_occu(
   J        = c(2, 5),                   # visits per source: shallow vs deep
   n.shared = 250,                       # sites observed by both
   beta.occ = c(0.3, 0.9),               # occupancy intercept + slope on x
-  beta.det = list(c(0.5, 0), c(0.7, 0)),# per-source detection intercept
+  beta.det = list(0.5, 0.7),            # per-source detection intercept
   seed     = 11
 )
 ```
@@ -293,8 +293,8 @@ surface.
 sd2 <- simulate_int_occu(
   N.total  = 500, n.data = 2, J = c(5, 4), n.shared = 200,
   beta.occ = c(0.3, 0.9),
-  beta.det = list(c(1.2, 0),   # survey: logit p = 1.2, so p about 0.77
-                  c(-0.8, 0)), # casual: logit p = -0.8, so p about 0.31
+  beta.det = list(1.2,    # survey: logit p = 1.2, so p about 0.77
+                  -0.8),  # casual: logit p = -0.8, so p about 0.31
   seed = 21
 )
 ```

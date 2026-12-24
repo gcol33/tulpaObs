@@ -341,6 +341,7 @@ test_that("dyn_occu: the three routes draw through one generator", {
 
 test_that("int_occu: the three routes draw through one generator", {
   a <- gen_calls("integrated", simulate_int_occu(N.total = 30, n.shared = 6,
+                                                 beta.det = list(0.2, -0.1),
                                                  seed = 1))
   ca <- a$calls[[1L]]
   expect_identical(a$value$y, gen_replay("integrated", ca))

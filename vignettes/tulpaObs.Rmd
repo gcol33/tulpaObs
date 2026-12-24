@@ -831,7 +831,7 @@ list of detection-history matrices, one per source.
 ```{r taste-int}
 si <- simulate_int_occu(N.total = 500, n.data = 2, J = c(2, 5),
                         n.shared = 250, beta.occ = c(0.3, 0.9),
-                        beta.det = list(c(0.5, 0), c(0.7, 0)), seed = 11)
+                        beta.det = list(0.5, 0.7), seed = 11)
 fit_int <- tobs(~ x, data = si$data, family = int_occu(), detection = ~ 1,
                 y = list(survey = si$y[[1]], casual = si$y[[2]]),
                 method = "laplace", control = list(verbose = FALSE))

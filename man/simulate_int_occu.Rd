@@ -25,13 +25,19 @@ simulate_int_occu(
 
 \item{beta.occ}{Occupancy coefficients (default c(0.5, 0.3)).}
 
-\item{beta.det}{List of detection coefficient vectors per source.}
+\item{beta.det}{List of detection coefficient vectors, one per source: an
+intercept, then one slope per site-level detection covariate. The
+covariates are drawn standard normal and returned in \code{data} as \code{det_cov1},
+\code{det_cov2}, ...; a source with fewer slopes reads the first of them, and a
+list of intercepts alone simulates constant detection within each source.}
 
 \item{seed}{Random seed.}
 }
 \value{
 A list with \code{y} (list of matrices, each row named by the site of
-\code{data} it measures), \code{data}, \code{site_maps}, and \code{truth}.
+\code{data} it measures), \code{data} (the occupancy covariate \code{x} and the detection
+covariates), \code{site_maps}, and \code{truth}, whose \code{p} holds each source's
+detection probability at every site.
 }
 \description{
 Simulate integrated (multi-source) occupancy data
