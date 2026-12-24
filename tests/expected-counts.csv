@@ -156,6 +156,7 @@
 "test-grid-weights-refined.R","smoke",25,0,0.1
 "test-icar-draw-basis.R","full",10,0,0.8
 "test-icar-draw-basis.R","smoke",10,0,0.5
+"test-input-guards.R","smoke",34,0,1.9
 "test-inputs-frame.R","smoke",18,2,0.2
 "test-int-occu-areal-recovery.R","smoke",0,3,0.1
 "test-int-occu-fitted-predict.R","full",21,0,1.5
