@@ -22,7 +22,8 @@ between- and within-group columns. Default \code{c("_btw", "_wtn")}.}
 Default \code{TRUE}.}
 }
 \value{
-The input \code{data} with \code{2 * length(vars)} new columns appended.
+The input \code{data} with \code{2 * length(vars)} new columns appended. A row
+whose group is missing is \code{NA} in both.
 }
 \description{
 For each variable in \code{vars}, adds two new columns to \code{data}:

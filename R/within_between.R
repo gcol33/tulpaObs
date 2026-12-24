@@ -48,7 +48,8 @@
 #' @param na.rm Logical; passed to `mean()` when computing per-group means.
 #'   Default `TRUE`.
 #'
-#' @return The input `data` with `2 * length(vars)` new columns appended.
+#' @return The input `data` with `2 * length(vars)` new columns appended. A row
+#'   whose group is missing is `NA` in both.
 #'
 #' @references
 #' Mundlak, Y. (1978). On the pooling of time series and cross section data.
@@ -120,6 +121,9 @@ within_between <- function(data, group, vars,
     }
     grp_mean <- stats::ave(data[[v]], grp,
                            FUN = function(z) mean(z, na.rm = na.rm))
+    # stats::ave() leaves a row whose group is missing at its own value; such a
+    # row belongs to no group and has no group mean.
+    grp_mean[is.na(grp)] <- NA
     data[[nm_btw]] <- grp_mean
     data[[nm_wtn]] <- data[[v]] - grp_mean
   }
