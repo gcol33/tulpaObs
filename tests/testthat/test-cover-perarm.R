@@ -22,6 +22,14 @@
   list(data = data.frame(x1 = x1, x2 = x2), y = y)
 }
 
+# Stated outer axes, integrated as written. The nested-Laplace blocks below
+# check which block and arm a formula term compiles onto, which the default
+# axes' placement and refinement passes do not enter; those passes solve
+# thousands of cells on a two-field coupled fit.
+.cp_fixed_grid <- list(progress = FALSE, sigma.grid = c(0.3, 0.6, 1),
+                       phi.grid = c(8, 15, 30), adaptive.grid = FALSE,
+                       var.of.means.consistency = FALSE)
+
 test_that("per-arm formulas give each arm its own fixed effects and recover", {
   skip_on_cran()
   s <- .cp_sim()
@@ -162,7 +170,7 @@ test_that("a spatial field placed in the positive formula is an arm-specific fie
   y <- numeric(N); pos <- pres == 1L
   y[pos] <- stats::rbeta(sum(pos), mu[pos] * 15, (1 - mu[pos]) * 15); y[y >= 1] <- 1 - 1e-6
   dat <- data.frame(x = x, t = tt, cell = cell)
-  ctrl <- list(progress = FALSE, integration = "ccd")
+  ctrl <- .cp_fixed_grid
 
   fit_pa <- suppressWarnings(tobs(
     presence = ~ x + t, positive = ~ x + t + spatial(~ 1 || cell, graph = adj),
@@ -214,7 +222,7 @@ test_that("share(spatial()) in the positive formula == the shared-formula field 
   y <- numeric(N); pos <- pres == 1L
   y[pos] <- stats::rbeta(sum(pos), mu[pos] * 15, (1 - mu[pos]) * 15); y[y >= 1] <- 1 - 1e-6
   dat <- data.frame(x = x, t = tt, cell = cell)
-  ctrl <- list(progress = FALSE, integration = "ccd")
+  ctrl <- .cp_fixed_grid
 
   # Canonical shared-field spelling: field on the presence arm, share() couples it.
   fit_copy <- suppressWarnings(tobs(
@@ -315,7 +323,7 @@ test_that("only one per-arm formula errors (need both, or the shared one)", {
 test_that("cover() whole-field share(alpha = grid()) compiles onto both blocks", {
   skip_on_cran()
   s <- .cov_trend_sim(); g <- c(0, 0.5, 1)
-  ctrl <- list(progress = FALSE, integration = "ccd")
+  ctrl <- .cp_fixed_grid
 
   fit_copy <- suppressWarnings(tobs(
     presence = ~ x + spatial(~ 1 + t || cell, graph = s$adj),
@@ -335,7 +343,7 @@ test_that("cover() whole-field share(alpha = grid()) compiles onto both blocks",
 test_that("cover() per-component share(terms=) with equal grids == the whole-field share(alpha=)", {
   skip_on_cran()
   s <- .cov_trend_sim(); g <- c(0, 0.5, 1)
-  ctrl <- list(progress = FALSE, integration = "ccd")
+  ctrl <- .cp_fixed_grid
 
   fit_terms <- suppressWarnings(tobs(
     presence = ~ x + spatial(~ 1 + t || cell, graph = s$adj),
@@ -354,7 +362,7 @@ test_that("cover() per-component share(terms=) with equal grids == the whole-fie
 test_that("cover() per-component share(terms=) decouples the intercept and trend blocks", {
   skip_on_cran()
   s <- .cov_trend_sim(); g <- c(0, 0.5, 1)
-  ctrl <- list(progress = FALSE, integration = "ccd")
+  ctrl <- .cp_fixed_grid
 
   # intercept coupled on grid g, trend pinned at alpha = 0 (decoupled).
   fit_dec <- suppressWarnings(tobs(
@@ -382,7 +390,7 @@ test_that("cover() per-component share(terms=) decouples the intercept and trend
 
 test_that("cover() share(terms=) rejects unknown, incomplete, and no-trend component specs", {
   s <- .cov_trend_sim(reps = 4L)
-  ctrl <- list(progress = FALSE, integration = "ccd")
+  ctrl <- .cp_fixed_grid
 
   # Unknown component name.
   expect_error(suppressWarnings(tobs(

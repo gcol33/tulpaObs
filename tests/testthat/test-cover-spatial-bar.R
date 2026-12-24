@@ -176,6 +176,13 @@ test_that("the coupled intercept+trend || bar recovers both field amplitudes + o
   list(adj = adj, df = df, y = y)
 }
 
+# Stated residual-SD axis and no refinement of the outer grid. The fits below
+# check the structure and summary shape of a 64-row fit, on which the
+# refinement passes would solve thousands of cells for a flat posterior.
+.bar_small_control <- list(verbose = FALSE, progress = FALSE,
+                           phi.grid = c(0.5, 0.8), adaptive.grid = FALSE,
+                           var.of.means.consistency = FALSE)
+
 test_that("`to =` is not a bar argument (retired: arm chosen by placement)", {
   d <- .bar_small_data()
   # `to =` is gone from the call surface: the bar form takes only `graph`/`by`,
@@ -199,17 +206,14 @@ test_that("`to =` is not a bar argument (retired: arm chosen by placement)", {
 test_that("a correlated `|` bar fits an MCAR field", {
   skip_on_cran()
   d <- .bar_small_data()
-  # Tiny smoke data: the outer CCD over Sigma is weakly identified and declines
-  # to the tensor grid, which crosses the 960-row MCAR block with the 7-level
-  # phi axis (6720 cells); the assertion is plumbing (structure + summary
-  # shape), with parameter recovery in test-cover-spatial-bar-mcar.R.
+  # The assertion is plumbing (structure + summary shape); parameter recovery is
+  # in test-cover-spatial-bar-mcar.R.
   fit <- suppressWarnings(tobs(
               formula = ~ time +
                           spatial(~ 1 + time | cell, graph = d$adj),
               data = d$df, family = cover(response = "lognormal"), y = d$y,
               method = "nested_laplace",
-              control = list(verbose = FALSE, progress = FALSE, max.iter = 40L,
-                             integration = "grid")))
+              control = .bar_small_control))
   expect_s3_class(fit, "cover_fit")
   expect_true(isTRUE(fit$mcar))
   # The cross-covariance summary carries one SD per field and the cross-corr.
@@ -227,7 +231,7 @@ test_that("a single-arm correlated `|` bar fits on the occurrence arm alone (#10
     presence = ~ time + spatial(~ 1 + time | cell, graph = d$adj),
     positive = ~ time,
     data = d$df, family = cover(response = "lognormal"), y = d$y,
-    method = "nested_laplace", control = list(verbose = FALSE, progress = FALSE)))
+    method = "nested_laplace", control = .bar_small_control))
   expect_s3_class(fit, "cover_fit")
   expect_true(isTRUE(fit$mcar))
   expect_length(fit$sigma_mcar, 2L)
@@ -259,7 +263,7 @@ test_that("a single-arm || placement is wired as an arm-specific separate latent
     positive = ~ time,
     data = d$df, family = cover(response = "lognormal"), y = d$y,
     method = "nested_laplace",
-    control = list(verbose = FALSE, progress = FALSE, integration = "grid")))
+    control = c(.bar_small_control, list(sigma.grid = c(0.3, 0.8)))))
   expect_s3_class(fit, "cover_fit")
   expect_true(isTRUE(fit$armspecific))
   expect_identical(fit$armspec_blocks[[1L]]$arm, "presence")
