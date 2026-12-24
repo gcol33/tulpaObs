@@ -134,10 +134,58 @@ test_that("a missing site-level covariate is named, with the rows it costs", {
     .tobs_build_model(~ x, ~ 1, d, matrix(1L, 4, 2), abundance = TRUE),
     "abundance formula: 1 of 4 rows.*'x'")
 
+  sm <- simulate_ms_occu(N = 20, J = 2, n.species = 3, seed = 1)
+  d <- sm$data
+  d$x[2] <- NA
+  expect_error(
+    tobs(~ x, data = d, family = ms_occu(), detection = ~ 1, y = sm$y,
+         method = "laplace", control = ctrl),
+    "occupancy formula: 1 of 20 rows.*'x'")
+  expect_error(
+    tobs(~ 1, data = d, family = ms_occu(), detection = ~ x, y = sm$y,
+         method = "laplace", control = ctrl),
+    "detection formula: 1 of 20 rows.*'x'")
+
   # A complete frame returns model.matrix() itself.
   d <- data.frame(x = c(1, 2, 3, 4), f = factor(c("a", "b", "a", "b")))
   expect_identical(.tobs_site_design(~ x + f, d, "occupancy"),
                    stats::model.matrix(~ x + f, d))
+})
+
+test_that("a cover arm needs its covariates only on the rows it is fitted to", {
+  set.seed(1)
+  d <- data.frame(x = stats::rnorm(120), e = stats::rnorm(120))
+  y <- ifelse(stats::runif(120) < stats::plogis(d$x),
+              stats::plogis(d$e + stats::rnorm(120)), 0)
+  fit_cover <- function(d, y) {
+    tobs(presence = ~ x, positive = ~ e, data = d,
+         family = cover(response = "beta"), y = y, method = "laplace",
+         control = ctrl)
+  }
+  complete <- fit_cover(d, y)
+
+  bad <- d
+  bad$x[c(3, 5)] <- NA
+  expect_error(fit_cover(bad, y), "presence formula: 2 of 120 rows.*'x'")
+  bad <- d
+  bad$e[which(y > 0)[1L]] <- NA
+  expect_error(fit_cover(bad, y), "positive formula: 1 of [0-9]+ rows.*'e'")
+
+  # Missing where the plot is absent: the positive arm never reads the row, and
+  # the fit is the complete one. simulate() can draw a cover at every row, so it
+  # does need the value.
+  absent <- d
+  absent$e[y == 0] <- NA
+  fit <- fit_cover(absent, y)
+  expect_equal(coef(fit), coef(complete))
+  expect_error(simulate(fit, nsim = 1), "positive formula: .*'e'")
+  expect_length(simulate(complete, nsim = 1, seed = 1)[[1L]], 120L)
+
+  # A row without a recorded response enters neither arm.
+  bad <- d
+  bad$x[4] <- NA
+  expect_equal(coef(fit_cover(bad, replace(y, 4, NA))),
+               coef(fit_cover(d, replace(y, 4, NA))))
 })
 
 test_that("within_between() gives a row with a missing group no group mean", {

@@ -407,21 +407,23 @@
   list(fe = parsed$fe, terms = .tobs_resolve_terms(parsed$terms))
 }
 
-# The site-level fixed-effect design of one arm: model.matrix() of the arm's
-# fixed-effect formula over `data`, one row per row of `data`. model.matrix()
-# drops a row holding a missing covariate, and every binder indexes the design
-# by site, so a design shorter than `data` is refused here with the covariates
-# that carry the missing values.
-.tobs_site_design <- function(fe_formula, data, arm) {
+# The fixed-effect design of one arm: model.matrix() of the arm's fixed-effect
+# formula over `data`, one row per row of `data`. model.matrix() drops a row
+# holding a missing covariate, and every binder indexes the design by the rows
+# of `data`, so a design shorter than `data` is refused here with the covariates
+# that carry the missing values. `rows` names what a row of `data` is in the
+# message: the whole site frame by default, or the subset an arm is fitted to
+# (the positive plots of a hurdle arm, whose covariates need no value elsewhere).
+.tobs_site_design <- function(fe_formula, data, arm, rows = "rows of `data`") {
   X <- stats::model.matrix(fe_formula, data)
   if (is.data.frame(data) && nrow(X) != nrow(data)) {
     vars <- intersect(all.vars(fe_formula), names(data))
     bad  <- vars[vapply(vars, function(v) anyNA(data[[v]]), logical(1))]
     stop(sprintf(paste0(
-      "%s formula: %d of %d rows of `data` have a missing value in %s. A ",
-      "site-level covariate must be observed at every site; drop those sites ",
-      "from `data` and `y`, or impute the covariate."),
-      arm, nrow(data) - nrow(X), nrow(data),
+      "%s formula: %d of %d %s have a missing value in %s. A covariate of ",
+      "this formula must be observed on every such row; drop those rows from ",
+      "`data` and `y`, or impute the covariate."),
+      arm, nrow(data) - nrow(X), nrow(data), rows,
       if (length(bad)) paste(sQuote(bad, FALSE), collapse = ", ")
       else "a covariate"), call. = FALSE)
   }

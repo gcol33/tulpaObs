@@ -404,7 +404,9 @@ encode_cover_hurdle <- function(formula, data, y,
   }
   fe_formula    <- fe_occ_formula
 
-  X_occ_natural <- stats::model.matrix(fe_occ_formula, data_obs)
+  X_occ_natural <- .tobs_site_design(
+    fe_occ_formula, data_obs, "presence",
+    rows = "rows of `data` with a recorded response")
 
   # One-inflated Beta: the presence arm still models y > 0, but plots recorded at
   # full cover (y = 1) are a genuine point mass, not a near-1 continuous value.
@@ -478,7 +480,11 @@ encode_cover_hurdle <- function(formula, data, y,
     # already guaranteed by occur == 1 + the range check above.
     y_pos_resp <- pmin(y_pos, 1 - 1e-6)
   }
-  X_pos_natural <- stats::model.matrix(fe_pos_formula, data_pos)
+  # The positive arm is fitted to the positive rows alone, so its covariates
+  # need a value only there.
+  X_pos_natural <- .tobs_site_design(
+    fe_pos_formula, data_pos, "positive",
+    rows = "rows of `data` that enter the positive arm")
 
   # Autoscale numeric columns of each arm's design matrix so the optimizer
   # sees well-conditioned predictors. Each arm gets its own scaling

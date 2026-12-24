@@ -222,7 +222,10 @@
 # fit on (its autoscale is taken from the positive rows).
 .tobs_cover_pos_design_all <- function(object) {
   enc <- object$encoding
-  X <- .apply_scale_to_X(stats::model.matrix(enc$fe_pos, enc$data), enc$scale_pos)
+  X <- .tobs_site_design(
+    enc$fe_pos, enc$data, "simulate(): positive",
+    rows = "rows of `data`, each of which draws a cover,")
+  X <- .apply_scale_to_X(X, enc$scale_pos)
   if (ncol(X) != ncol(enc$pos_data$X)) {
     stop("simulate(): the positive-arm design over every plot has ", ncol(X),
          " columns but the fitted arm has ", ncol(enc$pos_data$X), " (a factor ",

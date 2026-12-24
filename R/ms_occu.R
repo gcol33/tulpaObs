@@ -63,8 +63,8 @@
   }
   .tobs_check_site_count(n_sites, nrow(data), "sites")
 
-  X_occ <- stats::model.matrix(occ_formula, data)
-  X_det <- stats::model.matrix(det_formula, data)
+  X_occ <- .tobs_site_design(occ_formula, data, "occupancy")
+  X_det <- .tobs_site_design(det_formula, data, "detection")
 
   # Per-species integer detection / validity arrays.
   y_int <- array(0L,    dim = dim(y))

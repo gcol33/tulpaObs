@@ -32,6 +32,11 @@
   coefficient vector); they had stopped with "non-conformable arguments".
 * `within_between()` returns `NA` for a row whose group is missing. It had
   returned the row's own value as its group mean and a within-deviation of 0.
+* `ms_occu()` and `cover()` stop on a missing covariate with the covariate and
+  the number of rows named. The positive arm of `cover()` needs its covariates
+  only on the rows it is fitted to, so a value missing where the plot is
+  absent is still accepted; `simulate()` on such a fit, which draws a cover at
+  every row, had recycled a design with too few rows and now stops.
 * `update()` on a fit stops on an unnamed argument. `update(fit, ~ 1)` had
   refitted the model unchanged.
 * `sbc()` preserves the copy amplitude requested by `share(spatial())`
