@@ -2,6 +2,20 @@
 
 ## development version
 
+* A visit-level covariate that is missing at a surveyed visit stops the fit
+  with the covariate named, in `occu()`, `abun()`, `removal()`,
+  `royle_nichols()`, `ms_abun()`, `occu_cover()`, `ms_occu_cover()` and
+  `occu_multiscale_cover()`. The visit had been fitted with the covariate set
+  to 0. Set the response to `NA` at such a visit, or impute the covariate;
+  values at visits that were not surveyed are still ignored.
+* `tobs_data()` stops on a row whose site or visit is `NA` (it had become a
+  site of its own labelled `NA`), and, in the dense layout, on a site-visit
+  pair that occurs on more than one row (the last row had replaced the
+  others). `compact = TRUE` keeps every such row as a visit.
+* `summary()` and `plot()` accept a compact `tobs_data`; they had stopped
+  with "incorrect number of dimensions". A visit counts as a detection when
+  its response is positive, so a count above 1 is a detection and the
+  per-visit rate of a count response is the share of visits with a detection.
 * `occu()`, `dyn_occu()` and `int_occu()` stop on a detection history holding
   anything but 0, 1 and `NA`. A 2 had been fitted as it stood and a fractional
   value truncated to 0.
