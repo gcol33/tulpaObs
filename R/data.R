@@ -262,12 +262,17 @@ tobs_data <- function(df, y, site, visit,
 .tobs_response_values <- function(yv, type, cover.floor = 0) {
   if (type %in% c("cover", "positive"))
     return(.tobs_floor_continuous(yv, type, cover.floor))
-  yi <- as.integer(yv)
-  if (type == "occurrence" && !all(is.na(yi) | yi %in% c(0L, 1L)))
+  # A factor is read by its labels: as.integer() of one returns the level codes
+  # (1 / 2 for a "0" / "1" factor). Storage is integer, so a fractional value is
+  # refused rather than truncated towards zero.
+  if (is.factor(yv)) yv <- as.character(yv)
+  yn <- as.numeric(yv)
+  whole <- is.na(yn) | yn == round(yn)
+  if (type == "occurrence" && !all(whole & (is.na(yn) | yn %in% c(0, 1))))
     stop("tobs_data(type = 'occurrence'): y must be 0/1")
-  if (type == "abundance" && any(yi < 0L, na.rm = TRUE))
+  if (type == "abundance" && (!all(whole) || any(yn < 0, na.rm = TRUE)))
     stop("tobs_data(type = 'abundance'): y must be non-negative integer counts")
-  yi
+  as.integer(yn)
 }
 
 # Validate + floor a continuous positive-arm response, the single source for the
