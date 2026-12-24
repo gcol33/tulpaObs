@@ -2079,6 +2079,11 @@ update.tobs_fit <- function(object, ..., evaluate = TRUE) {
   }
 
   dots <- list(...)
+  if (length(dots) && (is.null(names(dots)) || !all(nzchar(names(dots))))) {
+    stop("update(): every argument must be named, as in ",
+         "`update(fit, formula = ~ 1)`; an unnamed argument has no tobs() ",
+         "argument to replace.", call. = FALSE)
+  }
   top_level <- c("formula", "data", "family", "occurrence", "detection",
                 "positive", "y", "visits", "method", "priors", "control")
   args <- call_args
