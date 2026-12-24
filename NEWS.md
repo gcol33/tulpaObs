@@ -2,6 +2,23 @@
 
 ## development version
 
+* `occu()`, `dyn_occu()` and `int_occu()` stop on a detection history holding
+  anything but 0, 1 and `NA`. A 2 had been fitted as it stood and a fractional
+  value truncated to 0.
+* A missing value in a site-level covariate of `occu()`, `abun()`, `removal()`
+  or `count()`, or of the occupancy formula of `dyn_occu()` or `int_occu()`,
+  stops with the covariate and the number of sites it affects. The fit had
+  stopped later on a dimension mismatch that named neither.
+* `tobs_data()` stops on a fractional `"occurrence"` or `"abundance"`
+  response, which it had truncated towards zero, and reads a factor response
+  by its labels.
+* `simulate_ms_occu()`, `simulate_jsdm()`, `simulate_ms_count()` and
+  `simulate_count()` simulate an intercept-only model (a length-one
+  coefficient vector); they had stopped with "non-conformable arguments".
+* `within_between()` returns `NA` for a row whose group is missing. It had
+  returned the row's own value as its group mean and a within-deviation of 0.
+* `update()` on a fit stops on an unnamed argument. `update(fit, ~ 1)` had
+  refitted the model unchanged.
 * `sbc()` preserves the copy amplitude requested by `share(spatial())`
   when it refits an `occu_cover()` model. A fixed positive amplitude loads
   the field onto the cover arm and has no calibration rank of its own.
