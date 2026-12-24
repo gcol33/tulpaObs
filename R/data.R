@@ -263,9 +263,22 @@ tobs_data <- function(df, y, site, visit,
   if (type %in% c("cover", "positive"))
     return(.tobs_floor_continuous(yv, type, cover.floor))
   # A factor is read by its labels: as.integer() of one returns the level codes
-  # (1 / 2 for a "0" / "1" factor). Storage is integer, so a fractional value is
-  # refused rather than truncated towards zero.
-  if (is.factor(yv)) yv <- as.character(yv)
+  # (1 / 2 for a "0" / "1" factor). A label that is not a number has no value to
+  # store, so it is refused rather than read as a missing visit. Storage is
+  # integer, so a fractional value is refused rather than truncated towards
+  # zero.
+  if (is.factor(yv)) {
+    lev <- suppressWarnings(as.numeric(levels(yv)))
+    if (anyNA(lev)) {
+      stop(sprintf(paste0(
+        "tobs_data(type = '%s'): y is a factor with a label that is not a ",
+        "number (%s); recode it to %s."), type,
+        paste(sQuote(utils::head(levels(yv)[is.na(lev)], 5L), FALSE),
+              collapse = ", "),
+        if (type == "occurrence") "0/1" else "counts"), call. = FALSE)
+    }
+    yv <- lev[as.integer(yv)]
+  }
   yn <- as.numeric(yv)
   whole <- is.na(yn) | yn == round(yn)
   if (type == "occurrence" && !all(whole & (is.na(yn) | yn %in% c(0, 1))))
