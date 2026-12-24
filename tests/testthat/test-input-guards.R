@@ -52,6 +52,11 @@ test_that("tobs_data() reads a factor response by its labels", {
                      det = factor(c(0, 1, 1, 0, 1, NA)))
   expect_identical(unname(tobs_data(long, "det", "site", "visit")$y),
                    matrix(c(0L, 1L, 1L, 1L, 0L, NA), 3L, 2L))
+  long$det <- factor(c("absent", "present", "present", "absent", "present", NA))
+  expect_error(tobs_data(long, "det", "site", "visit"),
+               "not a number \\('absent', 'present'\\)")
+  expect_error(tobs_data(long, "det", "site", "visit", type = "abundance"),
+               "not a number")
 })
 
 test_that("the occupancy binders refuse a detection history that is not 0 / 1", {
@@ -67,7 +72,9 @@ test_that("the occupancy binders refuse a detection history that is not 0 / 1", 
   expect_silent(.tobs_check_detection_values(list(matrix(0:1, 2), matrix(1L))))
   expect_error(.tobs_check_detection_values(list(matrix(0:1, 2), matrix(3L))),
                "found 3")
-  expect_error(.tobs_check_detection_values(c("a", "b")), "numeric")
+  expect_error(.tobs_check_detection_values(c("a", "b")), "found a, b")
+  expect_silent(.tobs_check_detection_values(c("0", "1", NA)))
+  expect_error(.tobs_check_detection_values(as.Date("2026-01-01")), "numeric")
 
   sd <- simulate_dyn_occu(N = 15, J = 2, n.seasons = 3, seed = 1)
   expect_error(

@@ -87,15 +87,18 @@
 # (not surveyed); -1 is read as NA, the code the likelihoods carry for an
 # unsurveyed visit. The binders store it as integer, so any other value would
 # be truncated or passed to the likelihood as a detection state it has no
-# meaning for.
+# meaning for. A character history is read by the numbers it spells, as the
+# integer coercion in the binders reads it.
 .tobs_check_detection_values <- function(y) {
   v <- unlist(y, use.names = FALSE)
   v <- v[!is.na(v)]
-  if (!is.numeric(v) && !is.logical(v)) {
+  if (!is.numeric(v) && !is.logical(v) && !is.character(v)) {
     stop("y must be a numeric detection history of 0 / 1 (NA for a visit not ",
          "surveyed); got ", class(v)[1L], ".", call. = FALSE)
   }
-  bad <- unique(v[!(v %in% c(0, 1, -1))])
+  ok <- if (is.character(v)) suppressWarnings(as.numeric(v)) %in% c(0, 1, -1)
+        else v %in% c(0, 1, -1)
+  bad <- unique(v[!ok])
   if (length(bad)) {
     stop("y must be a detection history of 0 / 1 (NA for a visit not ",
          "surveyed); found ",
