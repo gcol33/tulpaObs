@@ -299,22 +299,24 @@ tobs_data <- function(df, y, site, visit,
 .tobs_response_values <- function(yv, type, cover.floor = 0) {
   if (type %in% c("cover", "positive"))
     return(.tobs_floor_continuous(yv, type, cover.floor))
-  # A factor is read by its labels: as.integer() of one returns the level codes
-  # (1 / 2 for a "0" / "1" factor). A label that is not a number has no value to
-  # store, so it is refused rather than read as a missing visit. Storage is
-  # integer, so a fractional value is refused rather than truncated towards
-  # zero.
-  if (is.factor(yv)) {
-    lev <- suppressWarnings(as.numeric(levels(yv)))
-    if (anyNA(lev)) {
+  # A factor is read by its labels (as.integer() of one returns the level
+  # codes, 1 / 2 for a "0" / "1" factor) and a character vector by its strings.
+  # A label or string that is not a number has no value to store, so it is
+  # refused rather than read as a missing visit. Storage is integer, so a
+  # fractional value is refused rather than truncated towards zero.
+  if (is.factor(yv) || is.character(yv)) {
+    labels <- if (is.factor(yv)) levels(yv) else unique(yv[!is.na(yv)])
+    values <- suppressWarnings(as.numeric(labels))
+    if (anyNA(values)) {
       stop(sprintf(paste0(
-        "tobs_data(type = '%s'): y is a factor with a label that is not a ",
-        "number (%s); recode it to %s."), type,
-        paste(sQuote(utils::head(levels(yv)[is.na(lev)], 5L), FALSE),
+        "tobs_data(type = '%s'): y is a %s that is not a number (%s); recode ",
+        "it to %s."), type,
+        if (is.factor(yv)) "factor with a label" else "character vector with a value",
+        paste(sQuote(utils::head(labels[is.na(values)], 5L), FALSE),
               collapse = ", "),
         if (type == "occurrence") "0/1" else "counts"), call. = FALSE)
     }
-    yv <- lev[as.integer(yv)]
+    yv <- values[match(as.character(yv), labels)]
   }
   yn <- as.numeric(yv)
   whole <- is.na(yn) | yn == round(yn)

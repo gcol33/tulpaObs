@@ -25,7 +25,8 @@
   stopped later on a dimension mismatch that named neither.
 * `tobs_data()` stops on a fractional `"occurrence"` or `"abundance"`
   response, which it had truncated towards zero, and reads a factor response
-  by its labels.
+  by its labels. A factor label or a character value that is not a number
+  (`"yes"` / `"no"`) stops as well; the character response had become all `NA`.
 * `simulate_ms_occu()`, `simulate_jsdm()`, `simulate_ms_count()` and
   `simulate_count()` simulate an intercept-only model (a length-one
   coefficient vector); they had stopped with "non-conformable arguments".

@@ -59,6 +59,20 @@ test_that("tobs_data() reads a factor response by its labels", {
                "not a number")
 })
 
+test_that("tobs_data() reads a character response as numbers or refuses it", {
+  long <- data.frame(site = rep(1:3, each = 2), visit = rep(1:2, 3),
+                     det = c("0", "1", "1", "0", "1", NA))
+  expect_identical(unname(tobs_data(long, "det", "site", "visit")$y),
+                   matrix(c(0L, 1L, 1L, 1L, 0L, NA), 3L, 2L))
+  long$det <- c("no", "yes", "yes", "no", "1", NA)
+  for (compact in c(FALSE, TRUE)) {
+    expect_error(tobs_data(long, "det", "site", "visit", compact = compact),
+                 "character vector.*not a number \\('no', 'yes'\\).*0/1")
+  }
+  expect_error(tobs_data(long, "det", "site", "visit", type = "abundance"),
+               "not a number.*counts")
+})
+
 test_that("the occupancy binders refuse a detection history that is not 0 / 1", {
   sim <- simulate_occu(N = 20, J = 3, n.occ.covs = 1, n.det.covs = 0, seed = 1)
   fit_occu <- function(y) tobs(~ occ_cov1, data = sim$data, family = occu(),
