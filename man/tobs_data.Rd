@@ -20,7 +20,13 @@ tobs_data(
 )
 }
 \arguments{
-\item{df}{Data.frame in long format (one row per site-visit).}
+\item{df}{Data.frame in long format (one row per site-visit). A row whose
+\code{site} or \code{visit} is \code{NA} cannot be placed on the site x visit grid and is
+an error. In the default (dense) layout a site-visit pair that occurs on
+more than one row is an error as well, because the grid holds one value
+per pair: aggregate the rows, or give each replicate survey its own
+\code{visit} value. With \code{compact = TRUE} every row is kept as a visit of its
+own.}
 
 \item{y}{Character, name of the response column. Its meaning is set by
 \code{type}: a 0/1 detection (\code{"occurrence"}), an integer count

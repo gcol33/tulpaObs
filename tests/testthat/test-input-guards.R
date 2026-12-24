@@ -145,3 +145,35 @@ test_that("update() refuses an unnamed argument", {
   expect_identical(update(fake, formula = ~ 1, evaluate = FALSE),
                    as.call(list(quote(tobs), formula = ~ 1)))
 })
+
+test_that("tobs_data() refuses a row without a site or a visit", {
+  df <- data.frame(site = c("a", "a", NA, NA), visit = c(1, 2, 1, 2),
+                   det = c(0, 1, 0, 1))
+  expect_error(tobs_data(df, "det", "site", "visit"),
+               "2 rows of df have a missing value in the site column 'site'")
+  expect_error(tobs_data(df, "det", "site", "visit", compact = TRUE),
+               "site column 'site'")
+  df <- data.frame(site = c("a", "a", "b"), visit = c(1, NA, 1),
+                   det = c(0, 1, 0))
+  expect_error(tobs_data(df, "det", "site", "visit"),
+               "1 row of df has a missing value in the visit column 'visit'")
+})
+
+test_that("tobs_data() refuses a repeated site-visit pair in the dense layout", {
+  df <- data.frame(site = c("a", "a", "b", "b", "b"),
+                   visit = c(1, 2, 1, 2, 1),
+                   det = c(0, 1, 0, 0, 1), effort = 1:5)
+  expect_error(
+    tobs_data(df, "det", "site", "visit", det.covs = "effort"),
+    "1 row of df repeats a site-visit pair.*site b visit 1")
+  # The compact layout stores one row per visit and keeps both.
+  od <- tobs_data(df, "det", "site", "visit", det.covs = "effort",
+                  compact = TRUE)
+  expect_identical(od$y$values, c(0L, 1L, 0L, 1L, 0L))
+  expect_identical(od$y$site, c(1L, 1L, 2L, 2L, 2L))
+  expect_equal(od$det.covs$effort, c(1, 2, 3, 5, 4))
+  # Distinct pairs are unaffected.
+  expect_identical(
+    unname(tobs_data(df[-5, ], "det", "site", "visit")$y),
+    matrix(c(0L, 0L, 1L, 0L), 2, 2))
+})

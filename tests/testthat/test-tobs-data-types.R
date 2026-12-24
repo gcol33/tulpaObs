@@ -167,3 +167,53 @@ test_that("plot.tobs_data() draws the detection-history panels (#276)", {
   on.exit(grDevices::dev.off(), add = TRUE)
   expect_no_error(plot(od))
 })
+
+test_that("summary() and plot() read a compact tobs_data as its dense twin", {
+  long <- data.frame(
+    site  = c(3, 3, 1, 1, 2, 4, 4, 4),
+    visit = c(1, 2, 1, 3, 2, 1, 2, 3),
+    y     = c(1, 0, 1, 1, 0, 0, 0, 1))
+  dense   <- tobs_data(long, y = "y", site = "site", visit = "visit")
+  compact <- tobs_data(long, y = "y", site = "site", visit = "visit",
+                       compact = TRUE)
+  sd <- summary(dense)
+  sc <- summary(compact)
+  expect_s3_class(sc, "tobs_data_summary")
+  expect_equal(unclass(sc), unclass(sd))
+
+  expect_identical(sd$N, 4L)
+  expect_identical(sd$J, 3L)
+  expect_identical(sd$n_obs, 8L)
+  expect_equal(sd$n_missing, 4)
+  expect_equal(unname(sd$det_count), c(1, 2, 0, 1))
+  expect_equal(unname(sd$n_visits), c(2, 2, 1, 3))
+  expect_equal(sd$naive_psi, 0.75)
+  expect_equal(sd$naive_p, 4 / 7)
+  expect_equal(sd$det_per_visit, c(2 / 3, 0, 1))
+  expect_output(print(sc), "Sites: 4 | Max visits: 3", fixed = TRUE)
+
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  expect_no_error(plot(compact))
+})
+
+test_that("summary.tobs_data() counts a positive response as a detection", {
+  long <- data.frame(site = rep(1:3, each = 2), visit = rep(1:2, times = 3),
+                     n = c(3, 0, 0, 0, 1, 2))
+  s <- summary(tobs_data(long, y = "n", site = "site", visit = "visit",
+                         type = "abundance"))
+  expect_equal(unname(s$det_count), c(1, 0, 2))
+  expect_equal(s$naive_psi, 2 / 3)
+  expect_equal(s$det_per_visit, c(2 / 3, 1 / 3))
+})
+
+test_that("summary() of a compact tobs_data counts a repeated pair once per cell", {
+  long <- data.frame(site = c(1, 1, 1, 2), visit = c(1, 1, 2, 1),
+                     y = c(0, 1, 0, 0))
+  s <- summary(tobs_data(long, y = "y", site = "site", visit = "visit",
+                         compact = TRUE))
+  expect_identical(s$n_obs, 4L)
+  expect_equal(s$n_missing, 1)
+  expect_equal(unname(s$n_visits), c(3, 1))
+  expect_equal(s$det_per_visit, c(1 / 3, 0))
+})

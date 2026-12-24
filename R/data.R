@@ -35,7 +35,13 @@ tobs_format <- function(y, occ.covs = NULL, det.covs = NULL,
 
 #' Convert long-format data to a site x visit observation object
 #'
-#' @param df Data.frame in long format (one row per site-visit).
+#' @param df Data.frame in long format (one row per site-visit). A row whose
+#'   `site` or `visit` is `NA` cannot be placed on the site x visit grid and is
+#'   an error. In the default (dense) layout a site-visit pair that occurs on
+#'   more than one row is an error as well, because the grid holds one value
+#'   per pair: aggregate the rows, or give each replicate survey its own
+#'   `visit` value. With `compact = TRUE` every row is kept as a visit of its
+#'   own.
 #' @param y Character, name of the response column. Its meaning is set by
 #'   `type`: a 0/1 detection (`"occurrence"`), an integer count
 #'   (`"abundance"`), or a continuous cover proportion in `[0, 1]` (`"cover"`).
@@ -104,6 +110,19 @@ tobs_data <- function(df, y, site, visit,
   if (!is.data.frame(df)) stop("df must be a data.frame")
   for (col in c(y, site, visit)) {
     if (!col %in% names(df)) stop(sprintf("column '%s' not found in df", col))
+  }
+
+  # A row without a site or a visit has no cell on the site x visit grid.
+  for (key in c(site, visit)) {
+    n_na <- sum(is.na(df[[key]]))
+    if (n_na > 0L) {
+      stop(sprintf(paste0(
+        "tobs_data(): %d row%s of df %s a missing value in the %s column ",
+        "'%s'. Drop %s or fill in the identifier."),
+        n_na, if (n_na == 1L) "" else "s", if (n_na == 1L) "has" else "have",
+        if (identical(key, site)) "site" else "visit", key,
+        if (n_na == 1L) "that row" else "those rows"), call. = FALSE)
+    }
   }
 
   # Site / visit level sets. By default they are read from `df` (first-appearance
@@ -186,6 +205,24 @@ tobs_data <- function(df, y, site, visit,
       list(y = y_ragged, occ.covs = occ_df, det.covs = det_list,
            coords = coord_mat, compact = TRUE),
       class = "tobs_data"))
+  }
+
+  # The dense grid holds one value per site-visit pair, so a pair on two rows
+  # would keep only the later row's response and covariates.
+  cell <- (si - 1) * max_visits + vi
+  dup  <- duplicated(cell)
+  if (any(dup)) {
+    first <- utils::head(which(dup), 5L)
+    stop(sprintf(paste0(
+      "tobs_data(): %d row%s of df repeat%s a site-visit pair that an earlier ",
+      "row already holds (%s%s). The site x visit grid has one cell per pair: ",
+      "aggregate the repeated rows, give each replicate survey its own '%s' ",
+      "value, or use compact = TRUE to keep every row as a visit."),
+      sum(dup), if (sum(dup) == 1L) "" else "s",
+      if (sum(dup) == 1L) "s" else "",
+      paste(sprintf("site %s visit %s", format(sites[si[first]]),
+                    format(visits[vi[first]])), collapse = "; "),
+      if (sum(dup) > length(first)) "; ..." else "", visit), call. = FALSE)
   }
 
   y_mat <- .tobs_long_response_matrix(df[[y]], si, vi, n_sites, max_visits, type,
@@ -429,10 +466,58 @@ print.tobs_data <- function(x, ...) {
   invisible(x)
 }
 
+# Per-site and per-visit detection counts of a response, the shared source of
+# summary.tobs_data() and plot.tobs_data(). `y` is a site x visit matrix, a
+# site x visit x species array (its first species is read) or a compact
+# `tobs_ragged` carrier. A cell is surveyed when its value is neither NA nor
+# negative (-1 codes a visit not made), and a detection is a positive value, so
+# a count of three and a positive cover are detections as a 1 is. Everything is
+# counted from the surveyed (site, visit) pairs, which is all a compact carrier
+# stores; a pair a compact carrier holds on several rows is one surveyed cell
+# for the visit completeness and the missing-cell count.
+.tobs_visit_stats <- function(y) {
+  if (inherits(y, "tobs_ragged")) {
+    N <- y$n_sites
+    J <- y$max_visits
+    ok <- !is.na(y$values) & y$values >= 0
+    site  <- y$site[ok]
+    visit <- y$visit[ok]
+    det   <- y$values[ok] > 0
+    site_names <- as.character(y$sites)
+  } else {
+    if (!is.matrix(y)) y <- y[, , 1]
+    N <- nrow(y)
+    J <- ncol(y)
+    ok <- !is.na(y) & y >= 0
+    site  <- row(y)[ok]
+    visit <- col(y)[ok]
+    det   <- y[ok] > 0
+    site_names <- rownames(y)
+  }
+  n_visits  <- tabulate(site, N)
+  det_count <- tabulate(site[det], N)
+  names(n_visits) <- names(det_count) <- site_names
+  visit_n <- tabulate(visit, J)
+  cell_first <- !duplicated((site - 1) * J + visit)
+  list(
+    N = N, J = J,
+    n_obs = length(site),
+    n_missing = N * J - sum(cell_first),
+    n_visits = n_visits,
+    det_count = det_count,
+    det_per_visit = ifelse(visit_n > 0, tabulate(visit[det], J) / visit_n,
+                           NA_real_),
+    completeness = tabulate(visit[cell_first], J) / N
+  )
+}
+
 #' Summarise occupancy data
 #'
 #' Returns detection statistics including naive occupancy, naive detection,
-#' per-visit rates, and detection frequency table.
+#' per-visit rates, and detection frequency table. A visit counts as a
+#' detection when its response is positive, so the same statistics describe a
+#' count or a cover response. A compact `tobs_data` (built with
+#' `compact = TRUE`) is summarised from its surveyed visits directly.
 #'
 #' @param object An `tobs_data` object.
 #' @param ... Ignored.
@@ -449,18 +534,13 @@ print.tobs_data <- function(x, ...) {
 #' summary(dat)
 #' @export
 summary.tobs_data <- function(object, ...) {
-  y <- if (is.matrix(object$y)) object$y else object$y[, , 1]
-  N <- nrow(y)
-  J <- ncol(y)
-
-  not_na <- y >= 0 | !is.na(y)
-  # Treat -1 and NA as missing
-  valid <- !is.na(y) & y >= 0
-  n_obs <- sum(valid)
-  n_missing <- N * J - n_obs
-
-  det_count <- rowSums(y == 1 & valid)
-  n_visits <- rowSums(valid)
+  st <- .tobs_visit_stats(object$y)
+  N <- st$N
+  J <- st$J
+  n_obs <- st$n_obs
+  n_missing <- st$n_missing
+  det_count <- st$det_count
+  n_visits <- st$n_visits
   detected <- det_count > 0
 
   naive_psi <- mean(detected)
@@ -468,12 +548,8 @@ summary.tobs_data <- function(object, ...) {
     sum(det_count[detected]) / sum(n_visits[detected])
   } else NA_real_
 
-  det_freq <- table(factor(det_count, levels = 0:J))
-  det_per_visit <- vapply(seq_len(J), function(j) {
-    v <- y[, j]
-    ok <- !is.na(v) & v >= 0
-    if (sum(ok) > 0) mean(v[ok]) else NA_real_
-  }, numeric(1))
+  det_freq <- table(factor(det_count, levels = 0:max(J, det_count)))
+  det_per_visit <- st$det_per_visit
 
   out <- list(
     N = N, J = J, n_obs = n_obs, n_missing = n_missing,
@@ -513,6 +589,7 @@ print.tobs_data_summary <- function(x, ...) {
 #'
 #' 2x2 panel: detection frequency histogram, per-visit detection rates,
 #' visit completeness, and spatial detection map (if coordinates available).
+#' Dense and compact `tobs_data` objects are both accepted.
 #'
 #' @param x An `tobs_data` object.
 #' @param ... Ignored.
@@ -531,12 +608,9 @@ print.tobs_data_summary <- function(x, ...) {
 #' @importFrom grDevices rgb
 #' @export
 plot.tobs_data <- function(x, ...) {
-  y <- if (is.matrix(x$y)) x$y else x$y[, , 1]
-  N <- nrow(y)
-  J <- ncol(y)
-
-  valid <- !is.na(y) & y >= 0
-  det_count <- rowSums(y == 1 & valid)
+  st <- .tobs_visit_stats(x$y)
+  J <- st$J
+  det_count <- st$det_count
   detected <- det_count > 0
 
   has_coords <- !is.null(x$coords)
@@ -550,20 +624,15 @@ plot.tobs_data <- function(x, ...) {
        col = "grey80", border = "grey50")
 
   # Panel 2: per-visit detection rate
-  det_per_visit <- vapply(seq_len(J), function(j) {
-    v <- y[, j]; ok <- !is.na(v) & v >= 0
-    if (sum(ok) > 0) mean(v[ok]) else 0
-  }, numeric(1))
+  det_per_visit <- st$det_per_visit
+  det_per_visit[is.na(det_per_visit)] <- 0
   barplot(det_per_visit, names.arg = paste0("V", seq_len(J)),
           main = "Detection rate by visit",
           ylab = "P(detect)", col = "steelblue",
           ylim = c(0, max(det_per_visit) * 1.2 + 0.01))
 
   # Panel 3: visit completeness
-  completeness <- vapply(seq_len(J), function(j) {
-    mean(!is.na(y[, j]) & y[, j] >= 0)
-  }, numeric(1))
-  barplot(completeness, names.arg = paste0("V", seq_len(J)),
+  barplot(st$completeness, names.arg = paste0("V", seq_len(J)),
           main = "Visit completeness",
           ylab = "Proportion surveyed", col = "darkseagreen",
           ylim = c(0, 1))

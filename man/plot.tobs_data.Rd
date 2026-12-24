@@ -17,6 +17,7 @@ Invisible \code{NULL}.
 \description{
 2x2 panel: detection frequency histogram, per-visit detection rates,
 visit completeness, and spatial detection map (if coordinates available).
+Dense and compact \code{tobs_data} objects are both accepted.
 }
 \examples{
 sim <- simulate_occu(N = 30, J = 3, seed = 1)

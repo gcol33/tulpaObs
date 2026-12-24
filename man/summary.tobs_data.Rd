@@ -16,7 +16,10 @@ An \code{tobs_data_summary} object (printed automatically).
 }
 \description{
 Returns detection statistics including naive occupancy, naive detection,
-per-visit rates, and detection frequency table.
+per-visit rates, and detection frequency table. A visit counts as a
+detection when its response is positive, so the same statistics describe a
+count or a cover response. A compact \code{tobs_data} (built with
+\code{compact = TRUE}) is summarised from its surveyed visits directly.
 }
 \examples{
 sim <- simulate_occu(N = 30, J = 3, seed = 1)
