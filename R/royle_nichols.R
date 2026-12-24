@@ -112,7 +112,8 @@
 
   # Visit-level detection design (site-major grid, intercept dropped, NA -> 0).
   X_r_visit <- .tobs_build_visit_X(det_visit_formula, det_visit_data,
-                                   n_sites, max_visits, arm = "detection")
+                                   n_sites, max_visits, arm = "detection",
+                                   surveyed = as.vector(t(vs)))
   visit_varying <- !is.null(X_r_visit)
 
   # Long-form (site, visit) bookkeeping for the visit-varying marginal: the grid

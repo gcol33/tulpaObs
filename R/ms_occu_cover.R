@@ -103,14 +103,6 @@
   }
   .tobs_check_site_count(n_sites, nrow(data), "sites")
 
-  # Structured terms are rejected on every arm (spatial sharing + per-species
-  # RE is not wired; see file header); the community shares one set of designs.
-  arms <- .occu_cover_arm_designs(
-    list(occ = occ_formula, det = det_formula, pos = pos_formula,
-         det_visit = det_visit_formula, pos_visit = pos_visit_formula),
-    data, visit_data = list(det = det_visit_data, pos = pos_visit_data),
-    n_sites = n_sites, max_per_unit = max_visits, positive = positive)
-
   # Validate + clean each species' detection / cover matrices (binary detection;
   # positive cover finite and in-support at detected visits), and stash the
   # masked, zero-filled per-species matrices.
@@ -148,6 +140,18 @@
     y_posn[, , s] <- yp
     valid[, , s]  <- vs
   }
+
+  # Structured terms are rejected on every arm (spatial sharing + per-species
+  # RE is not wired; see file header); the community shares one set of designs,
+  # so a visit row enters an arm when any species is fitted there.
+  arms <- .occu_cover_arm_designs(
+    list(occ = occ_formula, det = det_formula, pos = pos_formula,
+         det_visit = det_visit_formula, pos_visit = pos_visit_formula),
+    data, visit_data = list(det = det_visit_data, pos = pos_visit_data),
+    n_sites = n_sites, max_per_unit = max_visits, positive = positive,
+    surveyed = list(
+      det = .tobs_surveyed_any_species(valid),
+      pos = .tobs_surveyed_any_species(valid & (y_int == 1L))))
 
   structure(list(
     model_type   = "ms_occu_cover",

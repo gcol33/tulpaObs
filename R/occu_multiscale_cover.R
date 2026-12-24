@@ -76,9 +76,12 @@
   X_p_site   <- stats::model.matrix(det_formula, data)
   X_pos_site <- stats::model.matrix(pos_formula, data)
   X_p_visit  <- .tobs_build_visit_X(det_visit_formula, det_visit_data,
-                                    n_plots, max_visits, arm = "detection")
-  X_pos_visit <- .tobs_build_visit_X(pos_visit_formula, pos_visit_data,
-                                     n_plots, max_visits, arm = "positive cover")
+                                    n_plots, max_visits, arm = "detection",
+                                    surveyed = as.vector(t(valid)))
+  X_pos_visit <- .tobs_build_visit_X(
+    pos_visit_formula, pos_visit_data, n_plots, max_visits,
+    arm = "positive cover",
+    surveyed = as.vector(t(.occu_cover_pos_observed(valid, y_int, y_pos_num))))
 
   det_coef_names <- colnames(X_p_site)
   pos_coef_names <- colnames(X_pos_site)

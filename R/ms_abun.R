@@ -83,7 +83,8 @@
   X_det_site <- model.matrix(bind$fe$p, data)
 
   X_det_visit <- .tobs_build_visit_X(det_visit_formula, det_visit_data,
-                                     n_sites, max_visits, arm = "detection")
+                                     n_sites, max_visits, arm = "detection",
+                                     surveyed = .tobs_surveyed_any_species(!is.na(y)))
   det_coef_names <- colnames(X_det_site)
   if (!is.null(X_det_visit)) det_coef_names <- c(det_coef_names, colnames(X_det_visit))
 

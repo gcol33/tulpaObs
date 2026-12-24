@@ -122,12 +122,13 @@
   visit <- .tobs_parse_visit_formula(det_visit_formula, det_visit_data,
                                      process = 2L, proc_name = "p",
                                      arm = "detection")
-  X_det_visit <- .tobs_build_visit_X(visit$formula, det_visit_data,
-                                     nrow(y), ncol(y), arm = "detection")
-
   .tobs_check_detection_values(y)
   y_int <- matrix(as.integer(y), nrow = nrow(y), ncol = ncol(y))
   y_int[is.na(y_int)] <- -1L
+
+  X_det_visit <- .tobs_build_visit_X(visit$formula, det_visit_data,
+                                     nrow(y), ncol(y), arm = "detection",
+                                     surveyed = as.vector(t(y_int >= 0L)))
 
   n_detected <- sum(apply(y_int, 1, function(row) any(row[row >= 0] == 1)))
 

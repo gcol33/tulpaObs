@@ -428,6 +428,45 @@
   X
 }
 
+# Refuse a visit-level covariate that is missing at a surveyed visit. `mf` is
+# the visit model frame built with na.pass, one row per row of the visit data,
+# and `surveyed` the logical mask of the rows whose visit enters the likelihood.
+# Each variable of the frame (a covariate or a transformed term, possibly a
+# matrix such as a spline basis) is checked on the surveyed rows.
+.tobs_check_visit_covariates <- function(mf, surveyed, arm) {
+  if (is.null(surveyed)) return(invisible(NULL))
+  if (length(surveyed) != nrow(mf)) {
+    stop(sprintf(paste0(
+      "%s visit-level formula: the surveyed-visit mask has %d entries but the ",
+      "visit data has %d rows."), arm, length(surveyed), nrow(mf)),
+      call. = FALSE)
+  }
+  surveyed <- !is.na(surveyed) & surveyed
+  na_rows <- lapply(mf, function(v) {
+    miss <- is.na(v)
+    if (is.matrix(miss)) miss <- rowSums(miss) > 0
+    miss & surveyed
+  })
+  bad <- vapply(na_rows, any, logical(1))
+  if (!any(bad)) return(invisible(NULL))
+  n_bad <- sum(Reduce(`|`, na_rows[bad]))
+  stop(sprintf(paste0(
+    "%s visit-level formula: %d surveyed visit%s a missing value in %s. A ",
+    "visit-level covariate must be observed at every surveyed visit; set the ",
+    "response to NA at %s, or impute the covariate."),
+    arm, n_bad, if (n_bad == 1L) " has" else "s have",
+    paste(sQuote(names(mf)[bad], FALSE), collapse = ", "),
+    if (n_bad == 1L) "that visit" else "those visits"), call. = FALSE)
+}
+
+# The surveyed-visit mask of a community response: `mask` is a logical
+# [n_sites x max_visits x n_species] array, and the species share one visit
+# design, so a (site, visit) row is surveyed when any species is. Returned in
+# the site-major row order of the visit data.
+.tobs_surveyed_any_species <- function(mask) {
+  as.vector(t(apply(mask, c(1L, 2L), any)))
+}
+
 # Split a visit-level formula into its fixed-effect part and the random effects
 # it carries over visit rows. Bars and re() calls are evaluated against the
 # per-visit frame, so each term's `group_idx` (and a slope's covariate) has one
@@ -462,8 +501,14 @@
 # per-visit data frame. The data frame is in unit-major order (row k belongs to
 # unit (k - 1) %/% max_per_unit + 1, visit (k - 1) %% max_per_unit + 1) and must
 # have exactly n_units * max_per_unit rows; cells past a unit's observed visits
-# are NA-padded and zero-filled here. `arm` labels the term in the row-count
-# error.
+# are NA-padded and zero-filled here. `arm` labels the term in the errors.
+#
+# `surveyed` marks the rows of `visit_data` whose visit enters the arm's
+# likelihood (one logical per row, in the row order of `visit_data`). A
+# covariate missing on such a row has no value to fit the visit with, so it is
+# refused with the covariate named; a missing value on any other row is padding.
+# `surveyed = NULL` skips the check, for a design that is not fitted to a
+# response (prediction at new covariate values).
 #
 # The visit design is stacked onto a site-level arm that already carries an
 # intercept, so `drop_intercept = TRUE` removes the visit `(Intercept)` column to
@@ -471,7 +516,7 @@
 # convention. Returns NULL when the formula or data is absent, or when nothing
 # but the dropped intercept remains.
 .tobs_build_visit_X <- function(visit_formula, visit_data,
-                                n_units, max_per_unit, arm,
+                                n_units, max_per_unit, arm, surveyed,
                                 drop_intercept = TRUE) {
   if (is.null(visit_formula) || is.null(visit_data)) return(NULL)
   # model.matrix() would read a bar as the logical `1 | g` and return a
@@ -507,6 +552,7 @@
   }
   mf <- stats::model.frame(build_formula, visit_data,
                            na.action = stats::na.pass)
+  .tobs_check_visit_covariates(mf, surveyed, arm)
   X <- stats::model.matrix(build_formula, mf)
   X[is.na(X)] <- 0
   if (drop_intercept) {

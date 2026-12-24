@@ -81,7 +81,8 @@
     nd <- newdata
     for (v in setdiff(all.vars(slots$visit), names(nd))) nd[[v]] <- 0
     X_visit <- tryCatch(
-      .tobs_build_visit_X(slots$visit, nd, nrow(nd), 1L, arm = arm),
+      .tobs_build_visit_X(slots$visit, nd, nrow(nd), 1L, arm = arm,
+                          surveyed = NULL),
       error = function(e) NULL)
     if (!is.null(X_visit) && ncol(X_site) + ncol(X_visit) == p_arm)
       return(cbind(X_site, X_visit))

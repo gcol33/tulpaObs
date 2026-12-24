@@ -133,6 +133,12 @@
 #'   long data frame with `attr(visits, "formula") = ~ effort` and use
 #'   `detection = ~ observer` for the site-level terms.
 #'
+#'   A visit-level covariate must be observed at every surveyed visit (a
+#'   non-missing `y`; for the cover arm of a hurdle, a detected visit with a
+#'   recorded cover). A missing value there is an error naming the covariate:
+#'   set the response to `NA` at that visit, or impute the covariate. Values
+#'   at visits that were not surveyed are not read.
+#'
 #'   For [occu()], a random-effect bar in the visit-level formula is a random
 #'   effect over visit rows: `detection = ~ effort + (1 | observer)` with
 #'   `observer` a column of `visits` gives each observer its own shift of the

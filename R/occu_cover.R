@@ -65,11 +65,18 @@
   y_pos_num
 }
 
+# The visits that enter the positive-cover density: surveyed, detected and with
+# an observed cover. `y_pos` is the validated cover (NA at a detected visit whose
+# cover was not recorded). Works elementwise on matrices, arrays and vectors.
+.occu_cover_pos_observed <- function(valid, y_det, y_pos) {
+  valid & (y_det == 1L) & !is.na(y_pos)
+}
+
 # Bind the joint occupancy-cover model. The psi predictor is cell-level
 # (X_occ, n_sites rows). The detection and positive-cover predictors are
 # visit-level (X_p_visit, X_pos_visit, n_sites * max_visits rows in
 # site-major order). Visits with NA y are masked out of the likelihood; the
-# binder zero-fills NA design rows so matrix algebra stays defined.
+# binder zero-fills their design rows so matrix algebra stays defined.
 .tobs_build_occu_cover <- function(occ_formula, det_formula, pos_formula,
                                    data, y, y_pos, positive,
                                    det_visit_formula = NULL,
@@ -109,7 +116,10 @@
                    det_visit = det_visit_formula, pos_visit = pos_visit_formula)
   arms <- .occu_cover_arm_designs(
     formulas, data, visit_data = list(det = det_visit_data, pos = pos_visit_data),
-    n_sites = n_sites, max_per_unit = max_visits, positive = positive)
+    n_sites = n_sites, max_per_unit = max_visits, positive = positive,
+    surveyed = list(
+      det = as.vector(t(valid)),
+      pos = as.vector(t(.occu_cover_pos_observed(valid, y_int, y_pos_num)))))
 
   structure(list(
     model_type  = "occu_cover",
@@ -135,10 +145,12 @@
 # carries `occ`/`det`/`pos` and the optional `det_visit`/`pos_visit`;
 # `visit_data` the matching `det`/`pos` frames. `max_per_unit = NULL` is the
 # compact signal: the visit designs are built on the V valid rows and skip the
-# padded-grid row check. Every binder of a joint occupancy-cover model (dense,
-# compact, community) reads its designs from here, so the arms cannot drift.
+# padded-grid row check. `surveyed` carries, per visit arm (`det` / `pos`), the
+# logical mask of the visit-data rows that enter that arm's likelihood. Every
+# binder of a joint occupancy-cover model (dense, compact, community) reads its
+# designs from here, so the arms cannot drift.
 .occu_cover_arm_designs <- function(formulas, data, visit_data, n_sites,
-                                    max_per_unit, positive) {
+                                    max_per_unit, positive, surveyed) {
   .occu_cover_reject_structured(formulas$occ, "occupancy")
   .occu_cover_reject_structured(formulas$det, "detection")
   .occu_cover_reject_structured(formulas$pos, "positive cover")
@@ -148,9 +160,12 @@
   X_pos_site <- stats::model.matrix(formulas$pos, data)
 
   X_det_visit <- .tobs_build_visit_X(formulas$det_visit, visit_data$det,
-                                     n_sites, max_per_unit, arm = "detection")
+                                     n_sites, max_per_unit, arm = "detection",
+                                     surveyed = surveyed$det)
   X_pos_visit <- .tobs_build_visit_X(formulas$pos_visit, visit_data$pos,
-                                     n_sites, max_per_unit, arm = "positive cover")
+                                     n_sites, max_per_unit,
+                                     arm = "positive cover",
+                                     surveyed = surveyed$pos)
 
   det_coef_names <- c(colnames(X_det_site), colnames(X_det_visit))
   pos_coef_names <- c(colnames(X_pos_site), colnames(X_pos_visit))
@@ -232,7 +247,10 @@
                    det_visit = det_visit_formula, pos_visit = pos_visit_formula)
   arms <- .occu_cover_arm_designs(
     formulas, data, visit_data = list(det = det_visit_data, pos = pos_visit_data),
-    n_sites = n_sites, max_per_unit = NULL, positive = positive)
+    n_sites = n_sites, max_per_unit = NULL, positive = positive,
+    surveyed = list(
+      det = rep(TRUE, n_visits_valid),
+      pos = .occu_cover_pos_observed(TRUE, y_det_visit, y_pos_num)))
 
   structure(list(
     model_type     = "occu_cover",

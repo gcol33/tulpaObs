@@ -75,7 +75,8 @@
   X_lambda   <- .tobs_site_design(bind$fe$lambda, data, "abundance")
   X_det_site <- .tobs_site_design(bind$fe$p, data, arm)
   X_det_visit <- .tobs_build_visit_X(det_visit_formula, det_visit_data,
-                                     n_sites, max_visits, arm = arm)
+                                     n_sites, max_visits, arm = arm,
+                                     surveyed = as.vector(t(!is.na(y_int))))
   lf <- .tobs_count_longform(y_int, X_det_site, X_det_visit)
   if (length(lf$y_long) == 0L) {
     stop("y contains no observed visits (all NA).", call. = FALSE)
