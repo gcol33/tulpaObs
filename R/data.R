@@ -568,6 +568,15 @@ plot.tobs_data <- function(x, ...) {
 # Simulation functions
 # ============================================================================
 
+# The fixed-effect design of a simulator: an intercept and the first `n_cov`
+# columns of `data`. Intercept-only (`n_cov = 0`) is the single intercept
+# column, whatever covariates `data` carries.
+.sim_design <- function(data, n_cov) {
+  if (n_cov < 1L)
+    return(matrix(1, nrow(data), 1L, dimnames = list(NULL, "(Intercept)")))
+  stats::model.matrix(~ ., data[, seq_len(n_cov), drop = FALSE])
+}
+
 # N rows of `n` independent standard-normal covariates named prefix1..prefixn;
 # n = 0 gives an N-row frame with no columns.
 .sim_normal_covs <- function(N, n, prefix) {
@@ -688,7 +697,7 @@ simulate_ms_occu <- function(N = 100, J = 4, n.species = 10,
     for (k in 2:n_occ_covs) data[[paste0("occ_cov", k)]] <- rnorm(N)
   }
 
-  X_occ <- model.matrix(~ ., data[, seq_len(n_occ_covs + (n_occ_covs == 0)), drop = FALSE])
+  X_occ <- .sim_design(data, n_occ_covs)
 
   # Species-specific coefficients
   beta_species <- matrix(NA_real_, n.species, length(beta.comm.mean))
@@ -761,7 +770,7 @@ simulate_ms_count <- function(N = 120, n.species = 10,
 
   data <- data.frame(x = stats::rnorm(N))
   if (n_cov > 1L) for (k in 2:n_cov) data[[paste0("cov", k)]] <- stats::rnorm(N)
-  X <- stats::model.matrix(~ ., data[, seq_len(max(n_cov, 1L)), drop = FALSE])
+  X <- .sim_design(data, n_cov)
 
   beta_species <- matrix(NA_real_, n.species, length(beta.comm.mean))
   for (j in seq_along(beta.comm.mean)) {
@@ -829,8 +838,7 @@ simulate_jsdm <- function(N = 100, n.species = 10,
   if (n_occ_covs > 1) {
     for (k in 2:n_occ_covs) data[[paste0("occ_cov", k)]] <- rnorm(N)
   }
-  X_occ <- model.matrix(~ .,
-    data[, seq_len(n_occ_covs + (n_occ_covs == 0)), drop = FALSE])
+  X_occ <- .sim_design(data, n_occ_covs)
 
   beta_species <- matrix(NA_real_, n.species, length(beta.comm.mean))
   for (j in seq_along(beta.comm.mean)) {
@@ -887,7 +895,7 @@ simulate_count <- function(N = 200, beta = c(1, 0.5),
   if (n_cov > 1L) {
     for (k in 2:n_cov) data[[paste0("x", k)]] <- rnorm(N)
   }
-  X   <- model.matrix(~ ., data)
+  X   <- .sim_design(data, n_cov)
   eta <- as.vector(X %*% beta)
   mu  <- switch(response,
     gaussian = eta,
