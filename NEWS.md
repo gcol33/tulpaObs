@@ -43,6 +43,11 @@
   `det_cov2`, ..., and `truth$p` holds each source's detection probability. A
   list of intercepts, `beta.det = list(0.5, 0.7)`, simulates constant
   detection.
+* `update()` on a fit reads a `.` in a replacement formula as the recorded
+  formula, as `stats::update()` does: `update(fit, formula = ~ . - x)` drops
+  `x`. The dot had stood for every column of `data`. A family argument the fit
+  was built with (`colonization`, `extinction`, ...) is replaced rather than
+  passed to `control`, and `occurrence` replaces the state formula.
 * `update()` on a fit stops on an unnamed argument. `update(fit, ~ 1)` had
   refitted the model unchanged.
 * `sbc()` preserves the copy amplitude requested by `share(spatial())`

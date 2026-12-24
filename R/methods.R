@@ -2048,9 +2048,16 @@ tobs_richness <- function(object) {
 #' Laplace refit of the occupancy state alone. A name in `...` that is one of
 #' [tobs()]'s own arguments (`formula`, `data`, `family`, `occurrence`,
 #' `detection`, `positive`, `y`, `visits`, `method`, `priors`, `control`)
-#' replaces that argument outright; any other name (`n.iter`, `seed`,
-#' `verbose`, ...) is merged into `control`, matching where the recorded fit's
-#' own value for it lives.
+#' replaces that argument, as does a family argument the fit was built with
+#' (`colonization`, `extinction`, `species`, ...); any other name (`n.iter`,
+#' `seed`, `verbose`, ...) is merged into `control`, matching where the
+#' recorded fit's own value for it lives.
+#'
+#' A replacement formula that contains `.` is read as [stats::update()] reads
+#' it: the dot stands for the formula the fit was built with, so
+#' `update(fit, formula = ~ . - x)` drops `x` and
+#' `update(fit, detection = ~ . + effort)` adds `effort` to the detection
+#' formula. A formula without a dot replaces the recorded one outright.
 #'
 #' @param object A `tobs_fit` object (built via [tobs()]).
 #' @param ... Named arguments to override; see Details on where each lands.
@@ -2067,6 +2074,7 @@ tobs_richness <- function(object) {
 #'             control = list(verbose = FALSE, progress = FALSE))
 #' fit0 <- update(fit, formula = ~ 1)
 #' coef(fit0)
+#' update(fit, formula = ~ . - occ_cov1, evaluate = FALSE)$formula
 #' }
 #' @export
 update.tobs_fit <- function(object, ..., evaluate = TRUE) {
@@ -2084,12 +2092,16 @@ update.tobs_fit <- function(object, ..., evaluate = TRUE) {
          "`update(fit, formula = ~ 1)`; an unnamed argument has no tobs() ",
          "argument to replace.", call. = FALSE)
   }
-  top_level <- c("formula", "data", "family", "occurrence", "detection",
-                "positive", "y", "visits", "method", "priors", "control")
+  # `occurrence` is tobs()'s other name for `formula`, the name it is recorded
+  # under.
+  names(dots)[names(dots) == "occurrence"] <- "formula"
+  top_level <- c("formula", "data", "family", "detection", "positive", "y",
+                "visits", "method", "priors", "control")
   args <- call_args
   for (nm in names(dots)) {
-    if (nm %in% top_level) {
-      args[[nm]] <- dots[[nm]]
+    if (nm %in% top_level || nm %in% names(call_args)) {
+      args[[nm]] <- .tobs_update_formula(call_args[[nm]], dots[[nm]],
+                                         call_args$data)
     } else {
       # Not one of tobs()'s own arguments: a sampler / fitter control knob
       # (n.iter, n.warmup, seed, verbose, ...) merges into `control`, the slot
@@ -2102,6 +2114,54 @@ update.tobs_fit <- function(object, ..., evaluate = TRUE) {
 
   if (!evaluate) return(as.call(c(list(quote(tobs)), args)))
   do.call(tobs, args)
+}
+
+# The value update() stores for a replaced argument. A formula that contains
+# `.` is merged into the recorded formula by stats::update.formula(), which
+# reads the dot as the recorded formula's terms; anything else (a formula
+# without a dot, a per-source list of formulas, a non-formula argument, or an
+# argument the fit did not record as a formula) replaces the recorded value. A
+# dot in the recorded formula itself stands for the columns of the recorded
+# `data` and is expanded to them first.
+#
+# A tobs() formula usually has no response, so a `. ~` left-hand side stands
+# for nothing and is dropped. update.formula() rebuilds the formula from its
+# term labels and parenthesises every label that holds a `|`, which a random-
+# effect bar needs and a term call such as spatial(~ 1 + w || cell) does not;
+# those calls are unwrapped so the term parsers see them as written.
+.tobs_update_formula <- function(old, new, data = NULL) {
+  if (!(inherits(new, "formula") && inherits(old, "formula") &&
+        "." %in% all.vars(new))) {
+    return(new)
+  }
+  if (length(old) == 2L && length(new) == 3L && identical(new[[2L]], quote(.))) {
+    new <- new[-2L]
+  }
+  if ("." %in% all.vars(old) && is.data.frame(data)) {
+    old <- stats::formula(stats::terms(old, data = data))
+  }
+  out <- stats::update.formula(old, new)
+  rhs <- length(out)
+  out[[rhs]] <- .tobs_unwrap_term_calls(out[[rhs]])
+  out
+}
+
+# Remove the parentheses around a term that is a call other than a bar, walking
+# the sum of terms on a formula's right-hand side.
+.tobs_unwrap_term_calls <- function(expr) {
+  if (!is.call(expr)) return(expr)
+  head <- expr[[1L]]
+  if (identical(head, quote(`+`)) || identical(head, quote(`-`))) {
+    expr[-1L] <- lapply(as.list(expr)[-1L], .tobs_unwrap_term_calls)
+    return(expr)
+  }
+  if (identical(head, quote(`(`))) {
+    inner <- expr[[2L]]
+    is_bar <- is.call(inner) && (identical(inner[[1L]], quote(`|`)) ||
+                                 identical(inner[[1L]], quote(`||`)))
+    if (is.call(inner) && !is_bar) return(.tobs_unwrap_term_calls(inner))
+  }
+  expr
 }
 
 # Model types whose response is a site-by-visit grid with a site-level state

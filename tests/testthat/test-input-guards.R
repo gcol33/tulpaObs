@@ -239,3 +239,52 @@ test_that("tobs_data() refuses a repeated site-visit pair in the dense layout", 
     unname(tobs_data(df[-5, ], "det", "site", "visit")$y),
     matrix(c(0L, 0L, 1L, 0L), 2, 2))
 })
+
+test_that("update() reads a dot as the recorded formula", {
+  adj <- matrix(0L, 2, 2)
+  rec <- structure(list(tobs_call = list(
+    formula = ~ x + z, data = data.frame(x = 1, z = 1, w = 1),
+    detection = ~ v + (1 | g), y = matrix(0L, 1, 1),
+    control = list(verbose = FALSE), colonization = ~ a + b)),
+    class = "tobs_fit")
+  upd <- function(...) as.list(update(rec, ..., evaluate = FALSE))
+  expect_equal(upd(formula = ~ . - x)$formula, ~ z, ignore_attr = TRUE)
+  expect_equal(upd(formula = . ~ . - x)$formula, ~ z, ignore_attr = TRUE)
+  expect_equal(upd(formula = ~ w)$formula, ~ w, ignore_attr = TRUE)
+  expect_equal(upd(detection = ~ . + u)$detection, ~ v + (1 | g) + u,
+               ignore_attr = TRUE)
+  expect_equal(upd(detection = ~ . - (1 | g))$detection, ~ v,
+               ignore_attr = TRUE)
+
+  # A family's own process formula is an argument, not a control option.
+  out <- upd(colonization = ~ . - b)
+  expect_equal(out$colonization, ~ a, ignore_attr = TRUE)
+  expect_identical(out$control, list(verbose = FALSE))
+  # `occurrence` names the recorded state formula.
+  out <- upd(occurrence = ~ . - z)
+  expect_equal(out$formula, ~ x, ignore_attr = TRUE)
+  expect_null(out$occurrence)
+
+  # A structured term keeps its spelling, and a recorded dot is the data's
+  # columns.
+  expect_equal(
+    .tobs_update_formula(~ x + spatial(~ 1 + w || cell, graph = adj), ~ . - x),
+    ~ spatial(~ 1 + w || cell, graph = adj), ignore_attr = TRUE)
+  expect_equal(
+    .tobs_update_formula(~ ., ~ . - w, rec$tobs_call$data), ~ x + z,
+    ignore_attr = TRUE)
+  # The merged formula keeps the recorded formula's environment.
+  expect_identical(environment(.tobs_update_formula(~ x, ~ . + z)),
+                   environment())
+})
+
+test_that("a refit through update() drops the term it names", {
+  sim <- simulate_occu(N = 40, J = 3, n.occ.covs = 2, n.det.covs = 1, seed = 1)
+  fit <- tobs(~ occ_cov1 + occ_cov2, data = sim$data, family = occu(),
+              detection = ~ det_cov1, y = sim$y, method = "laplace",
+              control = ctrl)
+  direct <- tobs(~ occ_cov2, data = sim$data, family = occu(),
+                 detection = ~ det_cov1, y = sim$y, method = "laplace",
+                 control = ctrl)
+  expect_equal(coef(update(fit, formula = ~ . - occ_cov1)), coef(direct))
+})

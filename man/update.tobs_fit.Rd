@@ -24,9 +24,17 @@ family dispatcher, \code{method} and \code{control} instead of dropping to a bar
 Laplace refit of the occupancy state alone. A name in \code{...} that is one of
 \code{\link[=tobs]{tobs()}}'s own arguments (\code{formula}, \code{data}, \code{family}, \code{occurrence},
 \code{detection}, \code{positive}, \code{y}, \code{visits}, \code{method}, \code{priors}, \code{control})
-replaces that argument outright; any other name (\code{n.iter}, \code{seed},
-\code{verbose}, ...) is merged into \code{control}, matching where the recorded fit's
-own value for it lives.
+replaces that argument, as does a family argument the fit was built with
+(\code{colonization}, \code{extinction}, \code{species}, ...); any other name (\code{n.iter},
+\code{seed}, \code{verbose}, ...) is merged into \code{control}, matching where the
+recorded fit's own value for it lives.
+}
+\details{
+A replacement formula that contains \code{.} is read as \code{\link[stats:update]{stats::update()}} reads
+it: the dot stands for the formula the fit was built with, so
+\code{update(fit, formula = ~ . - x)} drops \code{x} and
+\code{update(fit, detection = ~ . + effort)} adds \code{effort} to the detection
+formula. A formula without a dot replaces the recorded one outright.
 }
 \examples{
 \donttest{
@@ -37,5 +45,6 @@ fit <- tobs(~ occ_cov1, data = sim$data, family = occu(),
             control = list(verbose = FALSE, progress = FALSE))
 fit0 <- update(fit, formula = ~ 1)
 coef(fit0)
+update(fit, formula = ~ . - occ_cov1, evaluate = FALSE)$formula
 }
 }
